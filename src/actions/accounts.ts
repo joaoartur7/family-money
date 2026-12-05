@@ -1,0 +1,76 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import * as z from "zod";
+import { db } from "@/lib/db";
+import { canModify, getContext } from "@/lib/auth";
+import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
+import { MAX_CENTS, parseMoneyToCents } from "@/lib/money";
+
+const AccountSchema = z.object({
+  name: z.string().trim().min(1, { error: "Informe um nome." }).max(60),
+  institution: z.string().trim().max(60).optional(),
+  type: z.enum(["CHECKING", "SAVINGS", "INVESTMENT", "WALLET", "OTHER"]),
+  initialBalance: z.string().transform((v, ctx) => {
+    if (!v.trim()) return 0;
+    const cents = parseMoneyToCents(v);
+    if (cents == null || Math.abs(cents) > MAX_CENTS) {
+      ctx.addIssue({ code: "custom", message: "Valor inválido." });
+      return z.NEVER;
+    }
+    return cents;
+  }),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#0d9488"),
+});
+
+export async function saveAccountAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const ctx = await getContext();
+  const id = (formData.get("id") as string) || null;
+  const parsed = AccountSchema.safeParse({
+    name: formData.get("name"),
+    institution: (formData.get("institution") as string) || undefined,
+    type: formData.get("type"),
+    initialBalance: formData.get("initialBalance") ?? "",
+    color: formData.get("color") || undefined,
+  });
+  if (!parsed.success) return fail("Revise os campos destacados.", zodFieldErrors(parsed.error.issues));
+  const d = parsed.data;
+  const data = {
+    name: d.name,
+    institution: d.institution ?? null,
+    type: d.type,
+    initialBalanceCents: d.initialBalance,
+    color: d.color,
+  };
+
+  if (id) {
+    const acc = await db.account.findFirst({ where: { id, spaceId: ctx.spaceId } });
+    if (!acc) return fail("Conta não encontrada.");
+    if (!canModify(ctx, acc.createdById)) return fail("Apenas o host ou quem criou pode editar esta conta.");
+    await db.account.update({ where: { id }, data });
+  } else {
+    await db.account.create({ data: { ...data, spaceId: ctx.spaceId, createdById: ctx.user.id } });
+  }
+  revalidatePath("/", "layout");
+  return ok("Conta salva.");
+}
+
+export async function toggleArchiveAccountAction(id: string): Promise<ActionResult> {
+  const ctx = await getContext();
+  const acc = await db.account.findFirst({ where: { id, spaceId: ctx.spaceId } });
+  if (!acc) return fail("Conta não encontrada.");
+  if (!canModify(ctx, acc.createdById)) return fail("Sem permissão para alterar esta conta.");
+  await db.account.update({ where: { id }, data: { archived: !acc.archived } });
+  revalidatePath("/", "layout");
+  return ok();
+}
+
+export async function deleteAccountAction(id: string): Promise<ActionResult> {
+  const ctx = await getContext();
+  const acc = await db.account.findFirst({ where: { id, spaceId: ctx.spaceId } });
+  if (!acc) return fail("Conta não encontrada.");
+  if (!canModify(ctx, acc.createdById)) return fail("Sem permissão para excluir esta conta.");
+  await db.account.delete({ where: { id } });
+  revalidatePath("/", "layout");
+  return ok();
+}

@@ -1,0 +1,146 @@
+<p align="center">
+  <img src="public/logo-mark.svg" width="72" height="72" alt="Family Money" />
+</p>
+
+<h1 align="center">Family Money</h1>
+
+<p align="center">
+  Uma plataforma financeira completa, com contas individuais e familiares.
+</p>
+
+<p align="center">
+  <img src="docs/dashboard.webp" alt="Dashboard do Family Money" width="900" />
+</p>
+
+---
+
+## Funcionalidades
+
+| Módulo | O que faz |
+| --- | --- |
+| **Dashboard** | Saldo em contas, receitas e despesas do mês (com variação contra o mês anterior), patrimônio líquido, fluxo de caixa de 6 meses, gastos por categoria, últimas movimentações, próximos vencimentos, orçamento e metas. |
+| **Despesas** | Registro e categorização de gastos, pagos com conta ou cartão, com status pago/a pagar, filtros (categoria, conta/cartão, membro, status, busca) e resumo por categoria. |
+| **Receitas** | Salários, rendimentos, freelas e outras entradas, com recebido/a receber. |
+| **Planejamento** | Orçamento mensal com limite por categoria, alertas de atenção (≥ 80%) e estouro, "copiar mês anterior" e lista de gastos sem limite. |
+| **Contas** | Conta corrente, poupança, investimentos, carteira e outras; saldo calculado a partir dos lançamentos, transferências entre contas e arquivamento. |
+| **Cartões** | Limite, limite disponível, dia de fechamento e de vencimento, faturas mês a mês (aberta, fechada, vencida, paga), compras parceladas em até 48x e pagamento de fatura. |
+| **Metas** | Reserva de emergência, viagens, compras e outras; aportes e resgates, prazo, quanto guardar por mês e histórico. |
+| **Família** | Espaço compartilhado com um **host** e **membros**, convite por código ou link, troca de host, remoção de membros e gastos por pessoa. |
+| **Relatórios** | Receitas x despesas, evolução do patrimônio, despesas por categoria, receitas por origem, gastos por membro, histórico mensal em tabela, maiores despesas e exportação em CSV. |
+| **Visual** | Interface moderna e minimalista, tema claro/escuro/sistema e layout responsivo (celular, tablet e desktop). |
+
+<p align="center">
+  <img src="docs/cartoes.webp" alt="Cartões de crédito" width="440" />
+  <img src="docs/relatorios-escuro.webp" alt="Relatórios no tema escuro" width="440" />
+</p>
+
+## Contas individuais e familiares
+
+Cada pessoa tem um **espaço Pessoal**, privado, criado no cadastro. Ela também pode criar ou entrar em **espaços de Família**. Todo dado financeiro (contas, cartões, lançamentos, orçamentos, metas e categorias) pertence a um espaço. O seletor no topo da barra lateral alterna entre eles.
+
+| Ação | Host | Membro |
+| --- | :---: | :---: |
+| Ver todos os dados da família | ✅ | ✅ |
+| Registrar despesas, receitas, contas, cartões, metas e limites | ✅ | ✅ |
+| Editar ou excluir o que **ele mesmo** criou | ✅ | ✅ |
+| Editar ou excluir o que **outros** criaram | ✅ | — |
+| Editar e excluir categorias | ✅ | — |
+| Convidar (gerar, renovar ou desativar o código) e remover membros | ✅ | — |
+| Transferir o papel de host | ✅ | — |
+| Renomear ou excluir a família | ✅ | — |
+| Sair da família | depois de transferir o host | ✅ |
+
+Para convidar alguém, o host compartilha o código (ex.: `SOUZ-AFAM`) ou o link `/convite/CÓDIGO`. Quem não tem conta pode se cadastrar já com o código e cai direto no espaço da família. Em lançamentos da família é possível indicar **de quem** é o gasto ou a receita, e isso alimenta os relatórios por membro.
+
+<p align="center">
+  <img src="docs/familia-escuro.webp" alt="Gestão familiar" width="900" />
+</p>
+
+## Stack
+
+- **Next.js 16** (App Router, Server Components, Server Actions e `proxy.ts`) com **React 19** e **TypeScript**
+- **Tailwind CSS 4** com tokens de design para o tema claro e o escuro
+- **Prisma 7** com **SQLite** (`better-sqlite3`)
+- Autenticação própria: senha com **bcrypt** e sessão em **JWT** (`jose`) num cookie `httpOnly`
+- **Zod** para validar os formulários, **Recharts** para os gráficos e **lucide** para os ícones
+- **Vitest** para os testes unitários
+
+## Como rodar
+
+Pré-requisito: **Node.js 20.19+** (recomendado o 22 LTS).
+
+```bash
+npm install                 # instala dependências e gera o cliente Prisma
+cp .env.example .env        # configurações locais
+npm run setup               # cria o banco SQLite e carrega os dados de demonstração
+npm run dev                 # http://localhost:3000
+```
+
+Para começar com o banco vazio, troque `npm run setup` por `npx prisma migrate deploy`.
+
+### Contas de demonstração
+
+O seed cria a **Família Souza** com 6 meses de histórico, relativo à data em que for executado. Todos usam a senha `demo1234`.
+
+| Pessoa | E-mail | Papel |
+| --- | --- | --- |
+| Ana Souza | `ana@familymoney.app` | host da família |
+| Carlos Souza | `carlos@familymoney.app` | membro |
+| Júlia Souza | `julia@familymoney.app` | membro |
+
+Código de convite da família: `SOUZ-AFAM`. Rodar o seed de novo recria apenas os dados de demonstração.
+
+### Scripts
+
+| Comando | Descrição |
+| --- | --- |
+| `npm run dev` | Servidor de desenvolvimento |
+| `npm run build` / `npm start` | Build e servidor de produção |
+| `npm test` | Testes unitários (Vitest) |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Verificação de tipos (gera os tipos de rota antes) |
+| `npm run db:migrate` | Cria uma nova migração a partir do `schema.prisma` |
+| `npm run db:seed` | Recarrega os dados de demonstração |
+| `npm run db:reset` | Apaga o banco, reaplica as migrações e roda o seed |
+| `npm run db:studio` | Abre o Prisma Studio |
+
+## Regras de negócio
+
+- **Valores** são guardados em centavos (inteiros) e exibidos em reais (`R$ 1.234,56`). Os campos aceitam `1.234,56`, `1234,56` ou `1234.56`.
+- **Saldo da conta** = saldo inicial + receitas recebidas − despesas pagas ± transferências − pagamentos de fatura. Lançamentos "a pagar" e "a receber" não alteram o saldo até serem marcados como pagos.
+- **Patrimônio líquido** = saldo de todas as contas (inclusive investimentos) − limite usado nos cartões.
+- **Faturas** são identificadas pelo mês de vencimento. Compras feitas a partir do dia de fechamento entram na fatura seguinte. Se o vencimento cai antes do fechamento no calendário (ex.: fecha dia 25, vence dia 5), a fatura vence no mês seguinte ao fechamento. Dias inexistentes no mês, como 31 em fevereiro, viram o último dia.
+- **Parcelamentos** dividem o valor em N parcelas inteiras (os centavos que sobram vão para a 1ª), uma por fatura. Cada parcela pode ser editada separadamente, e dá para excluir uma parcela ou a compra inteira.
+- **Limite usado** do cartão = todas as compras ainda não pagas, incluindo as parcelas futuras.
+- O mês e a data de hoje seguem o fuso `America/Sao_Paulo`. Para mudar, defina `APP_TIMEZONE` no `.env`.
+
+## Estrutura
+
+```
+prisma/
+  schema.prisma        modelos: User, Space, Membership, Account, CreditCard,
+                       Category, Transaction, InvoicePayment, Budget, Goal…
+  seed.ts              dados de demonstração (Família Souza)
+src/
+  proxy.ts             proteção de rotas (redireciona quem não está logado)
+  actions/             Server Actions (validação com Zod + checagem de permissão)
+  app/
+    (auth)/            entrar e cadastro
+    (app)/             dashboard, despesas, receitas, planejamento, contas,
+                       cartoes, metas, relatorios, familia, configuracoes
+    convite/[code]     página pública de convite
+    api/exportar       exportação CSV
+  components/          UI (botões, campos, modais), gráficos e formulários
+  lib/                 dinheiro, datas e faturas, consultas financeiras, sessão
+docs/                  capturas de tela
+```
+
+## Produção
+
+- Defina um `SESSION_SECRET` forte (`openssl rand -base64 32`). Os cookies de sessão já são `httpOnly`, `sameSite=lax` e `secure` em produção.
+- O SQLite atende bem ao uso pessoal ou familiar num único servidor. Para outro banco, troque o `provider` e o adapter em `src/lib/db.ts` e gere novas migrações.
+- Rode `npm run db:deploy` a cada deploy para aplicar as migrações.
+
+## Logo
+
+A marca une um **telhado**, que representa o lar e a família, a **três barras crescentes**, que representam o dinheiro que cresce e também os membros da família. Os arquivos estão em `public/logo-mark.svg`, `public/logo.svg` (com o nome) e `src/app/icon.svg` (favicon).

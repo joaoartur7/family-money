@@ -1,0 +1,260 @@
+// Family Money — modelo de dados
+// Valores monetários são guardados em centavos (Int) para evitar erros de arredondamento.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum SpaceType {
+  PERSONAL // conta individual
+  FAMILY // conta familiar compartilhada
+}
+
+enum Role {
+  HOST // responsável pela família: gerencia membros e convites
+  MEMBER // membro da família
+}
+
+enum AccountType {
+  CHECKING // conta corrente
+  SAVINGS // poupança
+  INVESTMENT // investimentos
+  WALLET // carteira / dinheiro
+  OTHER
+}
+
+enum CategoryKind {
+  INCOME
+  EXPENSE
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum GoalType {
+  RESERVE // reserva de emergência
+  TRAVEL // viagem
+  PURCHASE // compra
+  OTHER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  color        String   @default("#0d9488")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships         Membership[]
+  createdTransactions Transaction[]      @relation("TransactionCreatedBy")
+  memberTransactions  Transaction[]      @relation("TransactionMember")
+  contributions       GoalContribution[]
+  heldCards           CreditCard[]       @relation("CardHolder")
+}
+
+/// Um "espaço" agrupa todos os dados financeiros. Cada usuário tem um espaço
+/// pessoal (PERSONAL) e pode participar de famílias (FAMILY).
+model Space {
+  id         String    @id @default(cuid())
+  name       String
+  type       SpaceType
+  inviteCode String?   @unique
+  createdAt  DateTime  @default(now())
+
+  memberships     Membership[]
+  accounts        Account[]
+  cards           CreditCard[]
+  categories      Category[]
+  transactions    Transaction[]
+  budgets         Budget[]
+  goals           Goal[]
+  invoicePayments InvoicePayment[]
+}
+
+model Membership {
+  id       String   @id @default(cuid())
+  userId   String
+  spaceId  String
+  role     Role     @default(MEMBER)
+  joinedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  space Space @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, spaceId])
+  @@index([spaceId])
+}
+
+model Account {
+  id                  String      @id @default(cuid())
+  spaceId             String
+  name                String
+  institution         String?
+  type                AccountType @default(CHECKING)
+  initialBalanceCents Int         @default(0)
+  color               String      @default("#0d9488")
+  archived            Boolean     @default(false)
+  createdById         String?
+  createdAt           DateTime    @default(now())
+
+  space            Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  transactions     Transaction[]    @relation("TransactionAccount")
+  incomingTransfer Transaction[]    @relation("TransactionToAccount")
+  invoicePayments  InvoicePayment[]
+  cards            CreditCard[]     @relation("CardPaymentAccount")
+
+  @@index([spaceId])
+}
+
+model CreditCard {
+  id               String   @id @default(cuid())
+  spaceId          String
+  name             String
+  brand            String   @default("OTHER")
+  limitCents       Int
+  closingDay       Int
+  dueDay           Int
+  color            String   @default("#18181b")
+  paymentAccountId String?
+  holderId         String?
+  archived         Boolean  @default(false)
+  createdById      String?
+  createdAt        DateTime @default(now())
+
+  space          Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  paymentAccount Account?         @relation("CardPaymentAccount", fields: [paymentAccountId], references: [id], onDelete: SetNull)
+  holder         User?            @relation("CardHolder", fields: [holderId], references: [id], onDelete: SetNull)
+  transactions   Transaction[]
+  payments       InvoicePayment[]
+
+  @@index([spaceId])
+}
+
+model Category {
+  id        String       @id @default(cuid())
+  spaceId   String
+  name      String
+  kind      CategoryKind
+  icon      String       @default("tag")
+  color     String       @default("#64748b")
+  createdAt DateTime     @default(now())
+
+  space        Space         @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgets      Budget[]
+
+  @@index([spaceId])
+}
+
+model Transaction {
+  id          String          @id @default(cuid())
+  spaceId     String
+  type        TransactionType
+  description String
+  amountCents Int
+  date        DateTime
+  paid        Boolean         @default(true)
+  notes       String?
+
+  categoryId  String?
+  accountId   String? // conta de origem (receita, despesa ou transferência)
+  toAccountId String? // conta de destino (transferência)
+  cardId      String? // despesa no cartão de crédito
+
+  invoiceMonth       String? // "YYYY-MM": fatura em que a compra no cartão entra
+  installmentGroupId String?
+  installmentNumber  Int?
+  installmentTotal   Int?
+
+  memberId    String? // membro responsável pelo lançamento
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  space     Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  category  Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  account   Account?    @relation("TransactionAccount", fields: [accountId], references: [id], onDelete: Cascade)
+  toAccount Account?    @relation("TransactionToAccount", fields: [toAccountId], references: [id], onDelete: Cascade)
+  card      CreditCard? @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  member    User?       @relation("TransactionMember", fields: [memberId], references: [id], onDelete: SetNull)
+  createdBy User?       @relation("TransactionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([spaceId, date])
+  @@index([cardId, invoiceMonth])
+  @@index([installmentGroupId])
+}
+
+model InvoicePayment {
+  id          String   @id @default(cuid())
+  spaceId     String
+  cardId      String
+  month       String // "YYYY-MM"
+  amountCents Int
+  accountId   String
+  date        DateTime
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  space   Space      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  card    CreditCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  account Account    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([cardId, month])
+}
+
+model Budget {
+  id          String   @id @default(cuid())
+  spaceId     String
+  categoryId  String
+  month       String // "YYYY-MM"
+  limitCents  Int
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  space    Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([spaceId, categoryId, month])
+}
+
+model Goal {
+  id          String    @id @default(cuid())
+  spaceId     String
+  name        String
+  type        GoalType  @default(OTHER)
+  targetCents Int
+  deadline    DateTime?
+  color       String    @default("#0d9488")
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  space         Space              @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  contributions GoalContribution[]
+
+  @@index([spaceId])
+}
+
+model GoalContribution {
+  id          String   @id @default(cuid())
+  goalId      String
+  amountCents Int // positivo = depósito, negativo = resgate
+  date        DateTime
+  note        String?
+  userId      String?
+  createdAt   DateTime @default(now())
+
+  goal Goal  @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([goalId])
+}
