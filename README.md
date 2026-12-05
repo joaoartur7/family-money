@@ -60,23 +60,42 @@ Para convidar alguém, o host compartilha o código (ex.: `SOUZ-AFAM`) ou o link
 
 - **Next.js 16** (App Router, Server Components, Server Actions e `proxy.ts`) com **React 19** e **TypeScript**
 - **Tailwind CSS 4** com tokens de design para o tema claro e o escuro
-- **Prisma 7** com **SQLite** (`better-sqlite3`)
+- **Prisma 7** com **PostgreSQL** (`@prisma/adapter-pg`), pronto para **Neon**
 - Autenticação própria: senha com **bcrypt** e sessão em **JWT** (`jose`) num cookie `httpOnly`
 - **Zod** para validar os formulários, **Recharts** para os gráficos e **lucide** para os ícones
 - **Vitest** para os testes unitários
+- Publicação na **Vercel** (as migrações do banco rodam automaticamente a cada deploy)
 
-## Como rodar
+## Publicar na internet (Vercel + Neon)
 
-Pré-requisito: **Node.js 20.19+** (recomendado o 22 LTS).
+É o jeito recomendado de usar o Family Money: cada membro da família acessa pelo próprio celular, de qualquer lugar. Os dois serviços têm plano gratuito e tudo pode ser feito pelo navegador, inclusive no celular.
+
+1. Crie uma conta na [Vercel](https://vercel.com) entrando com o GitHub e importe este repositório (**Add New → Project**).
+2. Antes de publicar, em **Environment Variables**, adicione `SESSION_SECRET` com um texto aleatório de pelo menos 32 caracteres (um gerador de senhas serve).
+3. No projeto da Vercel, abra **Storage** e conecte um banco **Neon**. A integração cria sozinha as variáveis `DATABASE_URL` e `DATABASE_URL_UNPOOLED`. Escolha a região do banco perto da região das funções da Vercel (por padrão, Washington, D.C., EUA).
+4. Publique (ou use **Redeploy** se a primeira tentativa foi antes de conectar o banco). O `vercel.json` roda `prisma migrate deploy` antes do build, então as tabelas são criadas e atualizadas sozinhas.
+5. Abra o endereço do app, crie sua conta e, em **Família**, crie a família e envie o link de convite para os outros membros.
+
+Em produção, **não** rode o seed: ele cria as contas de demonstração, com senha pública.
+
+## Rodar no computador
+
+Pré-requisitos: **Node.js 20.19+** (recomendado o 22 LTS) e um **PostgreSQL**. O jeito mais simples de ter o banco é com Docker:
+
+```bash
+docker run -d --name family-money-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17
+```
+
+Também dá para usar um banco gratuito do Neon: basta colocar a URL dele no `DATABASE_URL` do `.env`.
 
 ```bash
 npm install                 # instala dependências e gera o cliente Prisma
-cp .env.example .env        # configurações locais
-npm run setup               # cria o banco SQLite e carrega os dados de demonstração
+cp .env.example .env        # configurações locais (já apontam para o Postgres do Docker)
+npm run setup               # cria as tabelas e carrega os dados de demonstração
 npm run dev                 # http://localhost:3000
 ```
 
-Para começar com o banco vazio, troque `npm run setup` por `npx prisma migrate deploy`.
+Para começar com o banco vazio, troque `npm run setup` por `npm run db:deploy`.
 
 ### Contas de demonstração
 
@@ -99,6 +118,7 @@ Código de convite da família: `SOUZ-AFAM`. Rodar o seed de novo recria apenas 
 | `npm test` | Testes unitários (Vitest) |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Verificação de tipos (gera os tipos de rota antes) |
+| `npm run db:deploy` | Aplica as migrações pendentes (mantém os dados) |
 | `npm run db:migrate` | Cria uma nova migração a partir do `schema.prisma` |
 | `npm run db:seed` | Recarrega os dados de demonstração |
 | `npm run db:reset` | Apaga o banco, reaplica as migrações e roda o seed |
@@ -112,7 +132,7 @@ Código de convite da família: `SOUZ-AFAM`. Rodar o seed de novo recria apenas 
 - **Faturas** são identificadas pelo mês de vencimento. Compras feitas a partir do dia de fechamento entram na fatura seguinte. Se o vencimento cai antes do fechamento no calendário (ex.: fecha dia 25, vence dia 5), a fatura vence no mês seguinte ao fechamento. Dias inexistentes no mês, como 31 em fevereiro, viram o último dia.
 - **Parcelamentos** dividem o valor em N parcelas inteiras (os centavos que sobram vão para a 1ª), uma por fatura. Cada parcela pode ser editada separadamente, e dá para excluir uma parcela ou a compra inteira.
 - **Limite usado** do cartão = todas as compras ainda não pagas, incluindo as parcelas futuras.
-- O mês e a data de hoje seguem o fuso `America/Sao_Paulo`. Para mudar, defina `APP_TIMEZONE` no `.env`.
+- O mês e a data de hoje seguem o fuso `America/Sao_Paulo`. Para mudar, defina `APP_TIMEZONE` nas variáveis de ambiente.
 
 ## Estrutura
 
@@ -120,6 +140,7 @@ Código de convite da família: `SOUZ-AFAM`. Rodar o seed de novo recria apenas 
 prisma/
   schema.prisma        modelos: User, Space, Membership, Account, CreditCard,
                        Category, Transaction, InvoicePayment, Budget, Goal…
+  migrations/          migrações do PostgreSQL
   seed.ts              dados de demonstração (Família Souza)
 src/
   proxy.ts             proteção de rotas (redireciona quem não está logado)
@@ -131,15 +152,16 @@ src/
     convite/[code]     página pública de convite
     api/exportar       exportação CSV
   components/          UI (botões, campos, modais), gráficos e formulários
-  lib/                 dinheiro, datas e faturas, consultas financeiras, sessão
+  lib/                 dinheiro, datas e faturas, consultas financeiras, sessão, banco
 docs/                  capturas de tela
+vercel.json            build da Vercel (aplica as migrações antes do next build)
 ```
 
-## Produção
+## Segurança
 
-- Defina um `SESSION_SECRET` forte (`openssl rand -base64 32`). Os cookies de sessão já são `httpOnly`, `sameSite=lax` e `secure` em produção.
-- O SQLite atende bem ao uso pessoal ou familiar num único servidor. Para outro banco, troque o `provider` e o adapter em `src/lib/db.ts` e gere novas migrações.
-- Rode `npm run db:deploy` a cada deploy para aplicar as migrações.
+- Em produção, o app se recusa a funcionar sem um `SESSION_SECRET` de pelo menos 32 caracteres, e também com o valor de exemplo do `.env.example`.
+- Os cookies de sessão são `httpOnly`, `sameSite=lax` e `secure` em produção. As senhas são guardadas apenas como hash bcrypt.
+- Cada consulta é filtrada pelo espaço (pessoal ou família) do usuário logado, e as ações conferem as permissões de host e membro no servidor.
 
 ## Logo
 

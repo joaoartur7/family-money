@@ -340,7 +340,7 @@ export async function listTransactions(
   if (opts.memberId) where.memberId = opts.memberId;
   if (opts.source?.startsWith("acc:")) where.accountId = opts.source.slice(4);
   if (opts.source?.startsWith("card:")) where.cardId = opts.source.slice(5);
-  if (opts.q) where.description = { contains: opts.q };
+  if (opts.q) where.description = { contains: opts.q, mode: "insensitive" };
   if (opts.status === "paid") where.paid = true;
   if (opts.status === "pending") where.paid = false;
 

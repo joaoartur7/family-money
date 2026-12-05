@@ -7,10 +7,13 @@ const SESSION_DAYS = 30;
 
 export type SessionPayload = { userId: string };
 
+/** Valor de exemplo do .env.example: nunca deve ser usado em produção. */
+const EXAMPLE_SECRET = "dev-secret-troque-em-producao-family-money";
+
 function getKey() {
   const secret = process.env.SESSION_SECRET;
-  if (!secret && process.env.NODE_ENV === "production") {
-    throw new Error("SESSION_SECRET não configurado");
+  if (process.env.NODE_ENV === "production" && (!secret || secret === EXAMPLE_SECRET || secret.length < 32)) {
+    throw new Error("Defina SESSION_SECRET com um valor aleatório de pelo menos 32 caracteres.");
   }
   return new TextEncoder().encode(secret || "family-money-dev-secret");
 }
