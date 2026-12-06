@@ -162,7 +162,7 @@ vercel.json            build da Vercel (aplica as migrações antes do next buil
 - **Política de privacidade** em `/privacidade` e **Política de cookies** em `/cookies`, com links no rodapé de todas as páginas e no cadastro.
 - O app usa só dois cookies, ambos essenciais (`fm_session` e `fm_space`), e nenhum rastreador. Por isso não exibe banner de consentimento.
 - Cada pessoa pode **excluir a própria conta** em Configurações (com confirmação de senha). O espaço Pessoal e as famílias em que ela é o único membro são apagados. Quem é host de uma família com outros membros precisa transferir o papel de host antes.
-- Para mostrar um e-mail de contato nas políticas, defina `CONTACT_EMAIL` nas variáveis de ambiente da Vercel e publique de novo.
+- O e-mail de contato exibido nas políticas fica em `src/lib/site.ts` e pode ser trocado pela variável de ambiente `CONTACT_EMAIL`.
 
 ## Segurança
 
