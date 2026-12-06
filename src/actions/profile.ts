@@ -2,10 +2,12 @@
 
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import * as z from "zod";
 import { db } from "@/lib/db";
 import { getContext } from "@/lib/auth";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
+import { deleteSession } from "@/lib/session";
 
 const ProfileSchema = z.object({
   name: z.string().trim().min(2, { error: "Informe seu nome." }).max(60),
@@ -50,4 +52,52 @@ export async function changePasswordAction(_prev: ActionResult, formData: FormDa
   }
   await db.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(parsed.data.next, 10) } });
   return ok("Senha alterada.");
+}
+
+/**
+ * Exclui a conta do usuário logado (direito de eliminação da LGPD).
+ * - Apaga o espaço Pessoal e as famílias em que ele é o único membro.
+ * - Nas famílias com outros membros, os lançamentos continuam, sem vínculo com a conta.
+ * - Bloqueia se ele for host de uma família com outros membros (precisa transferir antes).
+ */
+export async function deleteAccountAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const ctx = await getContext();
+  const password = String(formData.get("password") ?? "");
+  if (!password) return fail("Informe sua senha.", { password: "Informe sua senha." });
+
+  const user = await db.user.findUnique({ where: { id: ctx.user.id }, select: { id: true, passwordHash: true } });
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    return fail("Senha incorreta.", { password: "Senha incorreta." });
+  }
+
+  const memberships = await db.membership.findMany({
+    where: { userId: user.id },
+    select: {
+      role: true,
+      spaceId: true,
+      space: { select: { name: true, type: true, _count: { select: { memberships: true } } } },
+    },
+  });
+
+  const hostOfShared = memberships.filter(
+    (m) => m.space.type === "FAMILY" && m.role === "HOST" && m.space._count.memberships > 1,
+  );
+  if (hostOfShared.length > 0) {
+    const names = hostOfShared.map((m) => m.space.name).join(", ");
+    return fail(
+      `Você é host de ${names}. Antes de excluir a conta, transfira o papel de host para outro membro na página Família.`,
+    );
+  }
+
+  const spacesToDelete = memberships
+    .filter((m) => m.space.type === "PERSONAL" || m.space._count.memberships <= 1)
+    .map((m) => m.spaceId);
+
+  await db.$transaction([
+    db.space.deleteMany({ where: { id: { in: spacesToDelete } } }),
+    db.user.delete({ where: { id: user.id } }),
+  ]);
+
+  await deleteSession();
+  redirect("/entrar?conta=excluida");
 }

@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { SiteFooter } from "@/components/site-footer";
 import { ButtonLink } from "@/components/ui/button";
 
 const FEATURES = [
@@ -145,12 +146,15 @@ export default function LandingPage() {
       </main>
 
       <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-6 py-8 text-[13px] text-muted sm:flex-row">
-          <Logo markClassName="size-7" />
-          <p>© {new Date().getFullYear()} Family Money · Feito para famílias brasileiras.</p>
-          <Link href="/cadastro" className="font-medium text-primary hover:underline">
-            Criar conta
-          </Link>
+        <div className="mx-auto max-w-6xl px-6 py-8">
+          <div className="flex flex-col items-center justify-between gap-3 text-[13px] text-muted sm:flex-row">
+            <Logo markClassName="size-7" />
+            <p>© {new Date().getFullYear()} Family Money · Feito para famílias brasileiras.</p>
+            <Link href="/cadastro" className="font-medium text-primary hover:underline">
+              Criar conta
+            </Link>
+          </div>
+          <SiteFooter className="mt-6 border-t border-border pt-6" />
         </div>
       </footer>
     </div>

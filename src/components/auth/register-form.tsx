@@ -50,6 +50,17 @@ export function RegisterForm({ invite }: { invite?: string }) {
       <SubmitButton pending={pending} className="w-full" size="lg" pendingText="Criando conta...">
         Criar conta
       </SubmitButton>
+      <p className="text-center text-[12px] leading-relaxed text-subtle">
+        Ao criar sua conta, você concorda com a{" "}
+        <Link href="/privacidade" className="underline hover:text-fg">
+          Política de privacidade
+        </Link>{" "}
+        e a{" "}
+        <Link href="/cookies" className="underline hover:text-fg">
+          Política de cookies
+        </Link>
+        .
+      </p>
       <p className="text-center text-sm text-muted">
         Já tem conta?{" "}
         <Link href="/entrar" className="font-medium text-primary hover:underline">

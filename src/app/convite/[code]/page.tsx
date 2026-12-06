@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normalizeInviteCode } from "@/lib/spaces";
 import { Logo } from "@/components/logo";
+import { SiteFooter } from "@/components/site-footer";
 import { Card } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
 import { JoinFamilyForm } from "@/components/family/family-forms";
@@ -66,6 +67,7 @@ export default async function InvitePage({ params }: PageProps<"/convite/[code]"
           </>
         )}
       </Card>
+      <SiteFooter layout="stack" className="mt-10" />
     </div>
   );
 }

@@ -157,6 +157,13 @@ docs/                  capturas de tela
 vercel.json            build da Vercel (aplica as migrações antes do next build)
 ```
 
+## Privacidade (LGPD)
+
+- **Política de privacidade** em `/privacidade` e **Política de cookies** em `/cookies`, com links no rodapé de todas as páginas e no cadastro.
+- O app usa só dois cookies, ambos essenciais (`fm_session` e `fm_space`), e nenhum rastreador. Por isso não exibe banner de consentimento.
+- Cada pessoa pode **excluir a própria conta** em Configurações (com confirmação de senha). O espaço Pessoal e as famílias em que ela é o único membro são apagados. Quem é host de uma família com outros membros precisa transferir o papel de host antes.
+- Para mostrar um e-mail de contato nas políticas, defina `CONTACT_EMAIL` nas variáveis de ambiente da Vercel e publique de novo.
+
 ## Segurança
 
 - Em produção, o app se recusa a funcionar sem um `SESSION_SECRET` de pelo menos 32 caracteres, e também com o valor de exemplo do `.env.example`.

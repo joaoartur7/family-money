@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
-import { changePasswordAction, updateProfileAction } from "@/actions/profile";
+import { changePasswordAction, deleteAccountAction, updateProfileAction } from "@/actions/profile";
 import { deleteCategoryAction, saveCategoryAction } from "@/actions/categories";
 import { useActionForm } from "@/components/ui/use-action-form";
 import { DialogTrigger } from "@/components/ui/dialog-trigger";
@@ -151,5 +151,50 @@ export function CategoryActions({ category }: { category: CategoryInitial }) {
         </div>
       </Modal>
     </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Exclusão de conta                                                    */
+/* ------------------------------------------------------------------ */
+
+export function DeleteAccountDialog({ trigger }: { trigger: ReactNode }) {
+  return (
+    <DialogTrigger trigger={trigger} title="Excluir minha conta" size="sm">
+      {() => <DeleteAccountForm />}
+    </DialogTrigger>
+  );
+}
+
+function DeleteAccountForm() {
+  const [state, action, pending] = useActionForm(deleteAccountAction);
+  const fe = state?.fieldErrors ?? {};
+  return (
+    <form onSubmit={action} className="space-y-4" noValidate>
+      <div className="space-y-2 rounded-xl bg-danger-soft p-4 text-[13px] leading-relaxed text-fg">
+        <p className="font-semibold text-danger">Esta ação não pode ser desfeita.</p>
+        <ul className="list-disc space-y-1 pl-4">
+          <li>Seu cadastro e seu espaço Pessoal serão apagados.</li>
+          <li>Famílias em que você é o único membro também serão apagadas.</li>
+          <li>Nas famílias com outros membros, seus lançamentos continuam lá, sem ligação com sua conta.</li>
+        </ul>
+      </div>
+      <Field label="Confirme com sua senha" htmlFor="delete-password" error={fe.password}>
+        <Input
+          id="delete-password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          autoFocus
+          aria-invalid={!!fe.password}
+        />
+      </Field>
+      {state && !state.ok && !Object.keys(fe).length ? <FormError>{state.error}</FormError> : null}
+      <div className="flex justify-end">
+        <SubmitButton pending={pending} variant="danger" pendingText="Excluindo...">
+          Excluir minha conta
+        </SubmitButton>
+      </div>
+    </form>
   );
 }

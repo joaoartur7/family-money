@@ -1,6 +1,7 @@
 import { AppSidebar } from "@/components/app/sidebar";
 import { db } from "@/lib/db";
 import { getContext } from "@/lib/auth";
+import { SiteFooter } from "@/components/site-footer";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const ctx = await getContext();
@@ -30,7 +31,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         activeSpaceId={ctx.spaceId}
       />
       <div className="lg:pl-[264px]">
-        <main className="mx-auto w-full max-w-[1240px] px-4 pb-16 pt-6 sm:px-6 lg:px-10 lg:pt-10">{children}</main>
+        <main className="mx-auto w-full max-w-[1240px] px-4 pb-12 pt-6 sm:px-6 lg:px-10 lg:pt-10">{children}</main>
+        <div className="mx-auto w-full max-w-[1240px] px-4 pb-8 sm:px-6 lg:px-10">
+          <SiteFooter className="border-t border-border pt-6" />
+        </div>
       </div>
     </div>
   );

@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Badge, PageHeader } from "@/components/ui/misc";
 import { CategoryIcon } from "@/components/category-icon";
 import { ThemeToggle } from "@/components/app/theme-toggle";
-import { CategoryActions, CategoryDialog, PasswordForm, ProfileForm } from "@/components/settings/settings-forms";
+import Link from "next/link";
+import { CategoryActions, CategoryDialog, DeleteAccountDialog, PasswordForm, ProfileForm } from "@/components/settings/settings-forms";
 
 export const metadata: Metadata = { title: "Configurações" };
 
@@ -46,6 +47,41 @@ export default async function SettingsPage() {
             <CardHeader title="Aparência" description="Tema claro, escuro ou igual ao do sistema" />
             <CardBody>
               <ThemeToggle showLabels className="w-full max-w-sm" />
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="Privacidade e dados" description="Seus direitos sobre os dados que você guarda aqui" />
+            <CardBody className="space-y-4">
+              <ul className="space-y-2 text-[13px] text-muted">
+                <li>
+                  Leia a{" "}
+                  <Link href="/privacidade" className="font-medium text-primary hover:underline">
+                    Política de privacidade
+                  </Link>{" "}
+                  e a{" "}
+                  <Link href="/cookies" className="font-medium text-primary hover:underline">
+                    Política de cookies
+                  </Link>
+                  .
+                </li>
+                <li>
+                  Para baixar seus lançamentos, use “Exportar CSV” em{" "}
+                  <Link href="/relatorios" className="font-medium text-primary hover:underline">
+                    Relatórios
+                  </Link>
+                  .
+                </li>
+              </ul>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                <p className="text-[13px] text-muted">Apague sua conta e seus dados de forma definitiva.</p>
+                <DeleteAccountDialog
+                  trigger={
+                    <Button variant="danger-ghost" size="sm">
+                      Excluir minha conta
+                    </Button>
+                  }
+                />
+              </div>
             </CardBody>
           </Card>
         </div>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChartPie, ShieldCheck, Target, Users } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { SiteFooter } from "@/components/site-footer";
 
 const highlights = [
   { icon: Users, title: "Finanças em família", text: "Um host convida os membros e todos acompanham o mesmo orçamento." },
@@ -58,6 +59,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
           </Link>
         </div>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">{children}</div>
+        <SiteFooter layout="stack" />
       </main>
     </div>
   );
