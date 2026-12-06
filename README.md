@@ -112,7 +112,7 @@ O Family Money já vem pronto para cobrar uma assinatura **por família**:
 
 O produto, os preços e a configuração do portal são criados automaticamente na Stripe na primeira compra. Para mudar o preço, altere `src/lib/billing/plans.ts`: os novos clientes pagam o novo valor, e quem já assina continua no preço antigo.
 
-Para **vender de verdade**, conclua a ativação da conta na Stripe, repita os passos 1 a 6 no modo de produção (chave `sk_live_...` e um novo webhook) e faça um novo deploy.
+Para **vender de verdade**, conclua a ativação da conta na Stripe, repita os passos 1 a 6 no modo de produção (chave `sk_live_...` e um novo webhook) e faça um novo deploy. O que foi assinado ou pago no modo de teste não vale em produção: cada família começa do zero na primeira compra real.
 
 **Famílias que já existem** ficam no plano grátis quando a cobrança é ligada. Para deixar a sua própria família (ou a de alguém) sem custo, crie na Stripe um **cupom de 100% com duração "para sempre"** e um **código promocional**, e use o código no checkout. Nesse caso o cartão nem é pedido.
 

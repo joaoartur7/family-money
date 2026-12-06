@@ -1,4 +1,5 @@
 import type { BillingInterval } from "@/lib/billing/plans";
+import type { BillingMode } from "@/lib/billing/config";
 
 /** Campos do FamilyPlan usados para decidir o acesso. */
 export type PlanFields = {
@@ -9,6 +10,8 @@ export type PlanFields = {
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   prepaidUntil: Date | null;
+  /** "test" | "live" (null em registros antigos). */
+  mode?: string | null;
 };
 
 export type FamilyAccess = {
@@ -43,7 +46,23 @@ export function prepaidIsActive(plan: Pick<PlanFields, "prepaidUntil"> | null | 
   return Boolean(plan?.prepaidUntil && plan.prepaidUntil.getTime() > now.getTime());
 }
 
-export function resolveAccess(plan: PlanFields | null | undefined, billingEnabled: boolean, now = new Date()): FamilyAccess {
+/** O plano foi criado no mesmo modo da chave atual (teste ou produção)? */
+export function planMatchesMode(plan: Pick<PlanFields, "mode"> | null | undefined, mode: BillingMode | null) {
+  return !plan?.mode || !mode || plan.mode === mode;
+}
+
+/**
+ * Situação do plano. `mode` é o modo da chave da Stripe em uso (null = cobrança
+ * desligada). Assinaturas e pagamentos feitos em outro modo são ignorados: o que
+ * foi pago em teste não vale em produção.
+ */
+export function resolveAccess(
+  storedPlan: PlanFields | null | undefined,
+  mode: BillingMode | null,
+  now = new Date(),
+): FamilyAccess {
+  const billingEnabled = mode !== null;
+  const plan = planMatchesMode(storedPlan, mode) ? storedPlan : null;
   const hasSubscription = subscriptionIsActive(plan);
   const prepaid = prepaidIsActive(plan, now);
   const interval: BillingInterval | null = plan?.interval === "month" || plan?.interval === "year" ? plan.interval : null;

@@ -1,20 +1,70 @@
 import type Stripe from "stripe";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { billingEnabled } from "@/lib/billing/config";
-import { nextPrepaidPeriod, planFieldsFromSubscription, resolveAccess, subscriptionIsActive } from "@/lib/billing/access";
+import { billingMode, type BillingMode } from "@/lib/billing/config";
+import {
+  nextPrepaidPeriod,
+  planFieldsFromSubscription,
+  planMatchesMode,
+  resolveAccess,
+  subscriptionIsActive,
+} from "@/lib/billing/access";
 import { isBillingInterval } from "@/lib/billing/plans";
 import { stripe } from "@/lib/billing/stripe";
+
+type Tx = Prisma.TransactionClient;
+
+/** Modo da chave em uso. Só é chamado com a cobrança ligada. */
+function currentMode(): BillingMode {
+  const mode = billingMode();
+  if (!mode) throw new Error("Cobrança desligada: STRIPE_SECRET_KEY não configurada.");
+  return mode;
+}
+
+/**
+ * Quando o site troca de modo (ex.: das chaves de teste para as de produção),
+ * descarta o cliente, a assinatura e os pagamentos do modo anterior.
+ */
+async function adoptMode(client: Tx | typeof db, plan: { id: string; mode: string | null }, mode: BillingMode) {
+  if (plan.mode === mode) return;
+  if (plan.mode) {
+    await client.planPayment.deleteMany({ where: { planId: plan.id } });
+    await client.familyPlan.update({
+      where: { id: plan.id },
+      data: {
+        mode,
+        stripeCustomerId: null,
+        stripeSubscriptionId: null,
+        status: null,
+        interval: null,
+        currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+        prepaidUntil: null,
+      },
+    });
+  } else {
+    await client.familyPlan.update({ where: { id: plan.id }, data: { mode } });
+  }
+}
 
 /** Situação do plano de uma família (Premium ou grátis). */
 export async function getFamilyAccess(spaceId: string) {
   const plan = await db.familyPlan.findUnique({ where: { spaceId } });
-  return resolveAccess(plan, billingEnabled());
+  return resolveAccess(plan, billingMode());
+}
+
+/** Plano da família no modo atual (cria se não existir). */
+async function planInCurrentMode(spaceId: string) {
+  const mode = currentMode();
+  const plan = await db.familyPlan.upsert({ where: { spaceId }, create: { spaceId, mode }, update: {} });
+  if (plan.mode === mode) return plan;
+  await adoptMode(db, plan, mode);
+  return db.familyPlan.findUniqueOrThrow({ where: { id: plan.id } });
 }
 
 /** Cliente da Stripe da família (criado na primeira compra). */
 export async function getOrCreateCustomer(space: { id: string; name: string }, host: { name: string; email: string }) {
-  const plan = await db.familyPlan.upsert({ where: { spaceId: space.id }, create: { spaceId: space.id }, update: {} });
+  const plan = await planInCurrentMode(space.id);
   if (plan.stripeCustomerId) return { plan, customerId: plan.stripeCustomerId };
   const customer = await stripe().customers.create({
     name: host.name,
@@ -30,7 +80,7 @@ async function findPlanForSubscription(sub: Stripe.Subscription, spaceIdHint?: s
   if (spaceId) {
     const space = await db.space.findUnique({ where: { id: spaceId }, select: { id: true, type: true } });
     if (!space || space.type !== "FAMILY") return null;
-    return db.familyPlan.upsert({ where: { spaceId }, create: { spaceId }, update: {} });
+    return planInCurrentMode(spaceId);
   }
   const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
   return db.familyPlan.findFirst({
@@ -40,15 +90,18 @@ async function findPlanForSubscription(sub: Stripe.Subscription, spaceIdHint?: s
 
 /** Grava o estado atual da assinatura da Stripe na família. Idempotente. */
 export async function syncSubscription(sub: Stripe.Subscription, spaceIdHint?: string | null) {
-  const plan = await findPlanForSubscription(sub, spaceIdHint);
-  if (!plan) return null;
+  const mode = currentMode();
+  const found = await findPlanForSubscription(sub, spaceIdHint);
+  if (!found) return null;
+  await adoptMode(db, found, mode);
+  const plan = found.mode === mode ? found : await db.familyPlan.findUniqueOrThrow({ where: { id: found.id } });
   const fields = planFieldsFromSubscription(sub);
   const incomingActive = subscriptionIsActive(fields);
   // Evento de uma assinatura antiga não pode derrubar a atual.
   if (plan.stripeSubscriptionId && plan.stripeSubscriptionId !== sub.id && subscriptionIsActive(plan) && !incomingActive) {
     return plan;
   }
-  return db.familyPlan.update({ where: { id: plan.id }, data: fields });
+  return db.familyPlan.update({ where: { id: plan.id }, data: { ...fields, mode } });
 }
 
 /** Busca a assinatura atualizada na Stripe e sincroniza. */
@@ -73,11 +126,13 @@ export async function grantPrepaid(session: Stripe.Checkout.Session) {
   if (await alreadyGranted()) return false;
 
   const customerId = typeof session.customer === "string" ? session.customer : (session.customer?.id ?? null);
+  const mode = currentMode();
   try {
     await db.$transaction(async (tx) => {
-      const plan = await tx.familyPlan.upsert({ where: { spaceId }, create: { spaceId }, update: {} });
+      const plan = await tx.familyPlan.upsert({ where: { spaceId }, create: { spaceId, mode }, update: {} });
       // Trava a linha da família para que dois pagamentos simultâneos somem certo.
       await tx.$queryRaw`SELECT id FROM "FamilyPlan" WHERE id = ${plan.id} FOR UPDATE`;
+      await adoptMode(tx, plan, mode);
       const current = await tx.familyPlan.findUniqueOrThrow({ where: { id: plan.id } });
       const { start, end } = nextPrepaidPeriod(current.prepaidUntil, interval);
       await tx.planPayment.create({
@@ -133,9 +188,14 @@ export async function cancelSubscriptionsForSpaces(spaceIds: string[]) {
   const plans = await db.familyPlan.findMany({
     where: { spaceId: { in: spaceIds }, stripeSubscriptionId: { not: null } },
   });
-  const active = plans.filter((p) => subscriptionIsActive(p));
+  const mode = billingMode();
+  const activePlans = plans.filter((p) => subscriptionIsActive(p));
+  // Assinaturas de teste antigas não cobram ninguém e podem ser ignoradas.
+  const active = activePlans.filter((p) => planMatchesMode(p, mode));
+  // Assinatura real (produção) com o site usando chaves de teste: não dá para cancelar daqui.
+  if (activePlans.some((p) => p.mode === "live" && mode !== "live")) return false;
   if (active.length === 0) return true;
-  if (!billingEnabled()) return false;
+  if (!mode) return false;
   try {
     for (const plan of active) {
       await stripe().subscriptions.cancel(plan.stripeSubscriptionId!, {

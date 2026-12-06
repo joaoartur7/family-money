@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { readSession, SPACE_COOKIE } from "@/lib/session";
-import { billingEnabled } from "@/lib/billing/config";
+import { billingMode } from "@/lib/billing/config";
 import { resolveAccess } from "@/lib/billing/access";
 
 /** Usuário logado (ou null). Deduplicado por requisição. */
@@ -31,7 +31,7 @@ async function loadContext() {
 
   // Família sem Premium: só o host continua usando; os membros ficam bloqueados
   // até a assinatura voltar (os dados são mantidos).
-  const billing = billingEnabled();
+  const billing = billingMode();
   const memberships = rows.map(({ space: { plan, ...space }, ...m }) => {
     const access = space.type === "FAMILY" ? resolveAccess(plan, billing) : null;
     return { ...m, space, access, locked: Boolean(access && !access.premium && m.role !== "HOST") };

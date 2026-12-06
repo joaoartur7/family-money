@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AlertTriangle, Check, CheckCircle2, Clock, Crown, Info, QrCode, Sparkles, Users, XCircle } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { billingEnabled } from "@/lib/billing/config";
+import { billingEnabled, billingMode } from "@/lib/billing/config";
 import { FREE_FEATURES, INTERVAL_LABEL, PREMIUM, PREMIUM_FEATURES } from "@/lib/billing/plans";
 import { fulfillCheckout, getFamilyAccess } from "@/lib/billing/service";
 import { stripe } from "@/lib/billing/stripe";
@@ -224,8 +224,9 @@ export default async function PlanPage({ searchParams }: PageProps<"/plano">) {
 
   if (checkout === "sucesso" && sessionId && ctx.isHost) await confirmCheckout(sessionId, ctx.spaceId);
   const access = await getFamilyAccess(ctx.spaceId);
+  const mode = billingMode();
   const payments = await db.planPayment.findMany({
-    where: { plan: { spaceId: ctx.spaceId } },
+    where: { plan: { spaceId: ctx.spaceId, OR: [{ mode: null }, { mode }] } },
     orderBy: { createdAt: "desc" },
     take: 12,
   });

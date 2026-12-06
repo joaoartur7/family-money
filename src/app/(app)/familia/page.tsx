@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { getMemberBreakdown } from "@/lib/finance";
 import { currentMonth, formatDate, monthLabel, monthRange } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
-import { billingEnabled } from "@/lib/billing/config";
+import { billingEnabled, billingMode } from "@/lib/billing/config";
 import { resolveAccess } from "@/lib/billing/access";
 import { PREMIUM } from "@/lib/billing/plans";
 import { deleteFamilyAction, leaveFamilyAction } from "@/actions/family";
@@ -37,7 +37,7 @@ async function FamilySpaces({ userId, activeId }: { userId: string; activeId: st
     orderBy: { joinedAt: "asc" },
   });
   if (families.length === 0) return null;
-  const billing = billingEnabled();
+  const billing = billingMode();
   return (
     <Card className="overflow-hidden">
       <CardHeader title="Suas famílias" description="Espaços familiares dos quais você participa" />

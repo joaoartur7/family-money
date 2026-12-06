@@ -7,6 +7,7 @@ import {
   type PlanFields,
 } from "@/lib/billing/access";
 import { checkoutSessionParams } from "@/lib/billing/checkout";
+import { billingMode } from "@/lib/billing/config";
 import { PREMIUM, yearlySavingsMonths } from "@/lib/billing/plans";
 
 const NOW = new Date("2026-12-06T15:00:00Z");
@@ -21,6 +22,7 @@ function plan(overrides: Partial<PlanFields> = {}): PlanFields {
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
     prepaidUntil: null,
+    mode: null,
     ...overrides,
   };
 }
@@ -34,19 +36,19 @@ describe("planos", () => {
 
 describe("resolveAccess", () => {
   it("cobrança desligada libera tudo", () => {
-    const a = resolveAccess(null, false, NOW);
+    const a = resolveAccess(null, null, NOW);
     expect(a.premium).toBe(true);
     expect(a.source).toBe("unbilled");
   });
 
   it("sem plano = grátis", () => {
-    const a = resolveAccess(null, true, NOW);
+    const a = resolveAccess(null, "test", NOW);
     expect(a).toMatchObject({ premium: false, source: "free", hasSubscription: false, hasCustomer: false });
   });
 
   it("assinatura ativa, em teste ou com pagamento pendente mantém o Premium", () => {
     for (const status of ["active", "trialing", "past_due"]) {
-      const a = resolveAccess(plan({ stripeSubscriptionId: "sub_1", status, interval: "month" }), true, NOW);
+      const a = resolveAccess(plan({ stripeSubscriptionId: "sub_1", status, interval: "month" }), "test", NOW);
       expect(a.premium, status).toBe(true);
       expect(a.source).toBe("subscription");
       expect(a.interval).toBe("month");
@@ -56,7 +58,7 @@ describe("resolveAccess", () => {
 
   it("assinatura cancelada, não paga ou incompleta não dá Premium", () => {
     for (const status of ["canceled", "unpaid", "incomplete", "incomplete_expired", "paused"]) {
-      const a = resolveAccess(plan({ stripeCustomerId: "cus_1", stripeSubscriptionId: "sub_1", status }), true, NOW);
+      const a = resolveAccess(plan({ stripeCustomerId: "cus_1", stripeSubscriptionId: "sub_1", status }), "test", NOW);
       expect(a.premium, status).toBe(false);
       expect(a.source).toBe("free");
       expect(a.hasCustomer).toBe(true);
@@ -65,9 +67,9 @@ describe("resolveAccess", () => {
 
   it("Pix vale até a data paga", () => {
     const until = new Date(NOW.getTime() + 3 * DAY);
-    const a = resolveAccess(plan({ prepaidUntil: until }), true, NOW);
+    const a = resolveAccess(plan({ prepaidUntil: until }), "test", NOW);
     expect(a).toMatchObject({ premium: true, source: "prepaid", periodEnd: until, prepaidUntil: until });
-    expect(resolveAccess(plan({ prepaidUntil: new Date(NOW.getTime() - 1) }), true, NOW).premium).toBe(false);
+    expect(resolveAccess(plan({ prepaidUntil: new Date(NOW.getTime() - 1) }), "test", NOW).premium).toBe(false);
   });
 
   it("assinatura tem prioridade sobre o Pix", () => {
@@ -78,10 +80,45 @@ describe("resolveAccess", () => {
         currentPeriodEnd: new Date(NOW.getTime() + 10 * DAY),
         prepaidUntil: new Date(NOW.getTime() + 10 * DAY),
       }),
-      true,
+      "test",
       NOW,
     );
     expect(a.source).toBe("subscription");
+  });
+
+  it("o que foi pago em teste não vale em produção (e vice-versa)", () => {
+    const testPlan = plan({
+      mode: "test",
+      stripeCustomerId: "cus_t",
+      stripeSubscriptionId: "sub_t",
+      status: "active",
+      prepaidUntil: new Date(NOW.getTime() + 10 * DAY),
+    });
+    expect(resolveAccess(testPlan, "test", NOW).premium).toBe(true);
+    const live = resolveAccess(testPlan, "live", NOW);
+    expect(live).toMatchObject({ premium: false, source: "free", hasCustomer: false, hasSubscription: false });
+    expect(resolveAccess({ ...testPlan, mode: "live" }, "test", NOW).premium).toBe(false);
+    // Registros sem modo (antigos) continuam valendo.
+    expect(resolveAccess({ ...testPlan, mode: null }, "live", NOW).premium).toBe(true);
+  });
+});
+
+describe("billingMode", () => {
+  it("detecta o modo pela chave", () => {
+    const original = process.env.STRIPE_SECRET_KEY;
+    try {
+      delete process.env.STRIPE_SECRET_KEY;
+      expect(billingMode()).toBeNull();
+      process.env.STRIPE_SECRET_KEY = "sk_test_abc";
+      expect(billingMode()).toBe("test");
+      process.env.STRIPE_SECRET_KEY = "rk_live_abc";
+      expect(billingMode()).toBe("live");
+      process.env.STRIPE_SECRET_KEY = " sk_live_abc ";
+      expect(billingMode()).toBe("live");
+    } finally {
+      if (original === undefined) delete process.env.STRIPE_SECRET_KEY;
+      else process.env.STRIPE_SECRET_KEY = original;
+    }
   });
 });
 

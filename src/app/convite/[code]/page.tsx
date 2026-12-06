@@ -9,7 +9,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { Card } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
 import { JoinFamilyForm } from "@/components/family/family-forms";
-import { billingEnabled } from "@/lib/billing/config";
+import { billingMode } from "@/lib/billing/config";
 import { resolveAccess } from "@/lib/billing/access";
 
 export const metadata: Metadata = { title: "Convite para família" };
@@ -28,7 +28,7 @@ export default async function InvitePage({ params }: PageProps<"/convite/[code]"
     }),
   ]);
   const host = family?.memberships.find((m) => m.role === "HOST")?.user.name;
-  const acceptsMembers = family ? resolveAccess(family.plan, billingEnabled()).premium : false;
+  const acceptsMembers = family ? resolveAccess(family.plan, billingMode()).premium : false;
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
