@@ -8,6 +8,7 @@ import { createSession, deleteSession, setActiveSpaceCookie } from "@/lib/sessio
 import { createPersonalSpace, findFamilyByInvite } from "@/lib/spaces";
 import { fail, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { PALETTE } from "@/lib/defaults";
+import { getFamilyAccess } from "@/lib/billing/service";
 
 const RegisterSchema = z.object({
   name: z.string().trim().min(2, { error: "Informe seu nome." }).max(60, { error: "Nome muito longo." }),
@@ -45,6 +46,11 @@ export async function registerAction(_prev: ActionResult, formData: FormData): P
 
   const family = inviteCode ? await findFamilyByInvite(inviteCode) : null;
   if (inviteCode && !family) return fail("Código de convite inválido.", { inviteCode: "Código não encontrado." });
+  if (family && !(await getFamilyAccess(family.id)).premium) {
+    return fail("Esta família ainda não tem o plano Premium.", {
+      inviteCode: "A família precisa do Premium para receber membros. Peça ao host para assinar ou crie a conta sem o convite.",
+    });
+  }
 
   const user = await db.user.create({
     data: {

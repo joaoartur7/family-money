@@ -45,6 +45,12 @@ export default function PrivacyPage() {
           a data de entrada, os códigos de convite e o membro associado a cada lançamento.
         </li>
         <li>
+          <strong>Dados da assinatura Premium:</strong> plano escolhido, situação da assinatura, datas e valores dos
+          pagamentos e o identificador do cliente na Stripe. Os dados do cartão ou do Pix são informados diretamente na
+          página de pagamento da Stripe: o Family Money <strong>não recebe nem guarda</strong> o número do cartão nem o
+          código de segurança.
+        </li>
+        <li>
           <strong>Dados técnicos:</strong> os cookies essenciais descritos na{" "}
           <Link href="/cookies">Política de cookies</Link> e os registros de acesso mantidos pelo provedor de hospedagem
           (como endereço IP, data e hora e tipo de navegador).
@@ -52,7 +58,9 @@ export default function PrivacyPage() {
       </ul>
       <p>
         <strong>Não pedimos</strong> senhas de banco, número completo ou código de segurança de cartões, CPF, documentos
-        ou sua localização. O Family Money não se conecta ao seu banco: todas as informações são digitadas por você.
+        ou sua localização. O Family Money não se conecta ao seu banco: todas as informações são digitadas por você. Se a
+        Stripe precisar de algum dado para processar um pagamento (como o CPF no Pix), ele é pedido e tratado
+        diretamente por ela.
       </p>
 
       <h2>3. Para que usamos os dados</h2>
@@ -60,6 +68,7 @@ export default function PrivacyPage() {
         <li>Criar e manter sua conta e confirmar que é você quem está acessando.</li>
         <li>Calcular e exibir saldos, faturas, orçamentos, metas e relatórios.</li>
         <li>Permitir o compartilhamento das finanças dentro das famílias de que você participa.</li>
+        <li>Cobrar a assinatura Premium, liberar o acesso pago, enviar recibos e cumprir obrigações fiscais.</li>
         <li>Manter o site seguro, evitar abusos e corrigir falhas técnicas.</li>
       </ul>
       <p>Não usamos seus dados para publicidade, não os vendemos e não traçamos perfis de consumo.</p>
@@ -76,7 +85,7 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Cumprimento de obrigação legal</strong> (art. 7º, II): quando a lei ou uma ordem judicial exigir a
-          guarda ou o fornecimento de dados.
+          guarda ou o fornecimento de dados, inclusive registros fiscais de pagamentos.
         </li>
       </ul>
 
@@ -89,7 +98,13 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Prestadores de serviço:</strong> a Vercel (hospedagem do site) e o Neon (banco de dados) processam os
-          dados apenas para prestar esses serviços ao Family Money.
+          dados apenas para prestar esses serviços ao Family Money. A Stripe processa os pagamentos do Premium e recebe o
+          nome e o e-mail de quem assina, além dos dados de pagamento que a pessoa informa a ela. A Stripe trata esses
+          dados também conforme a{" "}
+          <a href="https://stripe.com/br/privacy" target="_blank" rel="noreferrer">
+            política de privacidade dela
+          </a>
+          .
         </li>
         <li>
           <strong>Autoridades:</strong> somente quando exigido por lei ou por ordem judicial.
@@ -98,7 +113,8 @@ export default function PrivacyPage() {
 
       <h2>6. Transferência internacional</h2>
       <p>
-        Os servidores da hospedagem e do banco de dados ficam nos Estados Unidos. Por isso, seus dados são transferidos
+        Os servidores da hospedagem, do banco de dados e do processamento de pagamentos (Stripe) ficam fora do Brasil,
+        principalmente nos Estados Unidos. Por isso, seus dados são transferidos
         para fora do Brasil, para prestadores que adotam padrões reconhecidos de segurança e proteção de dados, nos
         termos do art. 33 da LGPD.
       </p>
@@ -137,6 +153,10 @@ export default function PrivacyPage() {
         <li>
           Cópias de segurança e registros técnicos dos provedores podem permanecer por um período limitado, até serem
           substituídos automaticamente.
+        </li>
+        <li>
+          Se você tiver uma assinatura ativa como único membro de uma família, ela é cancelada. Os registros de
+          pagamentos mantidos pela Stripe são guardados pelo prazo exigido pela legislação fiscal.
         </li>
       </ul>
 

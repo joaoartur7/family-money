@@ -51,7 +51,11 @@ export function RegisterForm({ invite }: { invite?: string }) {
         Criar conta
       </SubmitButton>
       <p className="text-center text-[12px] leading-relaxed text-subtle">
-        Ao criar sua conta, você concorda com a{" "}
+        Ao criar sua conta, você concorda com os{" "}
+        <Link href="/termos" className="underline hover:text-fg">
+          Termos de uso
+        </Link>
+        , a{" "}
         <Link href="/privacidade" className="underline hover:text-fg">
           Política de privacidade
         </Link>{" "}

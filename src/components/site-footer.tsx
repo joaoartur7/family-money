@@ -19,6 +19,10 @@ export function SiteFooter({ className, layout = "row" }: { className?: string; 
         Site desenvolvido por <span className="font-medium text-muted">{SITE.developer}</span>
       </p>
       <nav aria-label="Políticas" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+        <Link href="/termos" className="hover:text-fg hover:underline">
+          Termos de uso
+        </Link>
+        <span aria-hidden>·</span>
         <Link href="/privacidade" className="hover:text-fg hover:underline">
           Política de privacidade
         </Link>

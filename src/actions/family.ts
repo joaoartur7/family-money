@@ -7,6 +7,10 @@ import { getContext } from "@/lib/auth";
 import { setActiveSpaceCookie } from "@/lib/session";
 import { createFamilySpace, findFamilyByInvite, generateInviteCode } from "@/lib/spaces";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
+import { cancelSubscriptionsForSpaces, getFamilyAccess } from "@/lib/billing/service";
+
+const NOT_PREMIUM_JOIN =
+  "Esta família está no plano grátis e não pode receber membros. Peça ao host para assinar o Premium.";
 
 const NameSchema = z.object({
   name: z.string().trim().min(2, { error: "Informe um nome para a família." }).max(50, { error: "Nome muito longo." }),
@@ -38,6 +42,8 @@ export async function joinFamilyAction(_prev: ActionResult, formData: FormData):
   const already = await db.membership.findUnique({
     where: { userId_spaceId: { userId: ctx.user.id, spaceId: family.id } },
   });
+  const access = await getFamilyAccess(family.id);
+  if (!access.premium && already?.role !== "HOST") return fail(NOT_PREMIUM_JOIN);
   if (!already) {
     await db.membership.create({ data: { userId: ctx.user.id, spaceId: family.id, role: "MEMBER" } });
   }
@@ -125,6 +131,9 @@ export async function leaveFamilyAction(): Promise<ActionResult> {
 export async function deleteFamilyAction(): Promise<ActionResult> {
   const { ctx, error } = await requireFamilyHost();
   if (error) return error;
+  if (!(await cancelSubscriptionsForSpaces([ctx.spaceId]))) {
+    return fail("Não foi possível cancelar a assinatura desta família agora. Tente novamente em instantes.");
+  }
   await db.space.delete({ where: { id: ctx.spaceId } });
   const personal = ctx.memberships.find((m) => m.space.type === "PERSONAL");
   if (personal) await setActiveSpaceCookie(personal.spaceId);

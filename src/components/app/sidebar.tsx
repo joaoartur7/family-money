@@ -13,11 +13,13 @@ import {
   Landmark,
   LayoutDashboard,
   Loader2,
+  Lock,
   LogOut,
   Menu,
   PiggyBank,
   Plus,
   Settings,
+  Sparkles,
   Target,
   User,
   Users,
@@ -30,12 +32,22 @@ import { switchSpaceAction } from "@/actions/space";
 import { logoutAction } from "@/actions/auth";
 import { cn } from "@/lib/utils";
 
-export type SidebarSpace = { id: string; name: string; type: "PERSONAL" | "FAMILY"; role: "HOST" | "MEMBER"; members: number };
+export type SidebarSpace = {
+  id: string;
+  name: string;
+  type: "PERSONAL" | "FAMILY";
+  role: "HOST" | "MEMBER";
+  members: number;
+  /** Família sem Premium: o membro não consegue abrir até o host renovar. */
+  locked: boolean;
+};
 
 type Props = {
   user: { name: string; email: string; color: string };
   spaces: SidebarSpace[];
   activeSpaceId: string;
+  /** Mostra o item "Plano" (cobrança ligada). */
+  billing: boolean;
 };
 
 const NAV = [
@@ -48,7 +60,10 @@ const NAV = [
   { href: "/metas", label: "Metas", icon: Target },
   { href: "/relatorios", label: "Relatórios", icon: ChartColumn },
   { href: "/familia", label: "Família", icon: Users },
+  { href: "/plano", label: "Plano", icon: Sparkles },
 ];
+
+const navFor = (billing: boolean) => (billing ? NAV : NAV.filter((n) => n.href !== "/plano"));
 
 function SpaceIcon({ type }: { type: SidebarSpace["type"] }) {
   return type === "FAMILY" ? <Users className="size-4" /> : <User className="size-4" />;
@@ -78,6 +93,7 @@ function SpaceSwitcher({ spaces, activeSpaceId }: { spaces: SidebarSpace[]; acti
 
   function choose(id: string) {
     if (id === activeSpaceId) return setOpen(false);
+    if (spaces.find((s) => s.id === id)?.locked) return;
     setTarget(id);
     startTransition(async () => {
       await switchSpaceAction(id);
@@ -127,15 +143,24 @@ function SpaceSwitcher({ spaces, activeSpaceId }: { spaces: SidebarSpace[]; acti
               aria-selected={s.id === activeSpaceId}
               type="button"
               onClick={() => choose(s.id)}
-              className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] hover:bg-surface-2"
+              aria-disabled={s.locked || undefined}
+              title={s.locked ? "A assinatura desta família acabou. Peça ao host para renovar." : undefined}
+              className={cn(
+                "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px]",
+                s.locked ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-surface-2",
+              )}
             >
-              <span className="text-muted">
-                <SpaceIcon type={s.type} />
-              </span>
+              <span className="text-muted">{s.locked ? <Lock className="size-4" /> : <SpaceIcon type={s.type} />}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium text-fg">{s.name}</span>
                 <span className="block text-[11px] text-muted">
-                  {s.type === "FAMILY" ? (s.role === "HOST" ? "Família · você é host" : "Família · membro") : "Individual"}
+                  {s.locked
+                    ? "Aguardando o host renovar o Premium"
+                    : s.type === "FAMILY"
+                      ? s.role === "HOST"
+                        ? "Família · você é host"
+                        : "Família · membro"
+                      : "Individual"}
                 </span>
               </span>
               {pending && target === s.id ? (
@@ -160,7 +185,7 @@ function SpaceSwitcher({ spaces, activeSpaceId }: { spaces: SidebarSpace[]; acti
   );
 }
 
-function SidebarContent({ user, spaces, activeSpaceId, onNavigate }: Props & { onNavigate?: () => void }) {
+function SidebarContent({ user, spaces, activeSpaceId, billing, onNavigate }: Props & { onNavigate?: () => void }) {
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
 
@@ -173,7 +198,7 @@ function SidebarContent({ user, spaces, activeSpaceId, onNavigate }: Props & { o
       <SpaceSwitcher spaces={spaces} activeSpaceId={activeSpaceId} />
 
       <nav className="-mx-1 flex flex-1 flex-col gap-0.5 overflow-y-auto px-1 scrollbar-thin" aria-label="Principal">
-        {NAV.map(({ href, label, icon: Icon }) => {
+        {navFor(billing).map(({ href, label, icon: Icon }) => {
           const active = isActive(href);
           return (
             <Link

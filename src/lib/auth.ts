@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { readSession, SPACE_COOKIE } from "@/lib/session";
+import { billingEnabled } from "@/lib/billing/config";
+import { resolveAccess } from "@/lib/billing/access";
 
 /** Usuário logado (ou null). Deduplicado por requisição. */
 export const getCurrentUser = cache(async () => {
@@ -20,19 +22,29 @@ async function loadContext() {
   const user = await getCurrentUser();
   if (!user) return null;
 
-  const memberships = await db.membership.findMany({
+  const rows = await db.membership.findMany({
     where: { userId: user.id },
-    include: { space: true },
+    include: { space: { include: { plan: true } } },
     orderBy: { joinedAt: "asc" },
   });
-  if (memberships.length === 0) return null;
+  if (rows.length === 0) return null;
+
+  // Família sem Premium: só o host continua usando; os membros ficam bloqueados
+  // até a assinatura voltar (os dados são mantidos).
+  const billing = billingEnabled();
+  const memberships = rows.map(({ space: { plan, ...space }, ...m }) => {
+    const access = space.type === "FAMILY" ? resolveAccess(plan, billing) : null;
+    return { ...m, space, access, locked: Boolean(access && !access.premium && m.role !== "HOST") };
+  });
+  const available = memberships.filter((m) => !m.locked);
 
   const store = await cookies();
   const preferred = store.get(SPACE_COOKIE)?.value;
   const active =
-    memberships.find((m) => m.spaceId === preferred) ??
-    memberships.find((m) => m.space.type === "PERSONAL") ??
-    memberships[0];
+    available.find((m) => m.spaceId === preferred) ??
+    available.find((m) => m.space.type === "PERSONAL") ??
+    available[0];
+  if (!active) return null;
 
   const members = await db.membership.findMany({
     where: { spaceId: active.spaceId },
@@ -48,6 +60,8 @@ async function loadContext() {
     spaceId: active.spaceId,
     isHost: active.role === "HOST",
     isFamily: active.space.type === "FAMILY",
+    /** Plano da família ativa (null no espaço Pessoal). */
+    access: active.access,
     members: members.map((m) => ({ ...m.user, role: m.role, joinedAt: m.joinedAt })),
   };
 }

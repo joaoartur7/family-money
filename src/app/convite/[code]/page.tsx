@@ -9,6 +9,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { Card } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
 import { JoinFamilyForm } from "@/components/family/family-forms";
+import { billingEnabled } from "@/lib/billing/config";
+import { resolveAccess } from "@/lib/billing/access";
 
 export const metadata: Metadata = { title: "Convite para família" };
 
@@ -20,11 +22,13 @@ export default async function InvitePage({ params }: PageProps<"/convite/[code]"
     db.space.findFirst({
       where: { inviteCode: code, type: "FAMILY" },
       include: {
+        plan: true,
         memberships: { include: { user: { select: { name: true } } }, orderBy: { joinedAt: "asc" } },
       },
     }),
   ]);
   const host = family?.memberships.find((m) => m.role === "HOST")?.user.name;
+  const acceptsMembers = family ? resolveAccess(family.plan, billingEnabled()).premium : false;
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
@@ -43,7 +47,12 @@ export default async function InvitePage({ params }: PageProps<"/convite/[code]"
               <Crown className="size-3.5" /> Host: {host ?? "—"} · {family.memberships.length} membro(s)
             </p>
             <div className="mt-7 text-left">
-              {user ? (
+              {!acceptsMembers ? (
+                <p className="rounded-xl bg-surface-2 px-4 py-3 text-center text-[13px] text-muted">
+                  Esta família ainda não está no plano Premium, então não pode receber membros. Peça para {host ?? "o host"}{" "}
+                  assinar e tente de novo.
+                </p>
+              ) : user ? (
                 <JoinFamilyForm defaultCode={code} />
               ) : (
                 <div className="flex flex-col gap-2">

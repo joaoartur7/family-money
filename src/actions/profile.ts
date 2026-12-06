@@ -7,6 +7,7 @@ import * as z from "zod";
 import { db } from "@/lib/db";
 import { getContext } from "@/lib/auth";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
+import { cancelSubscriptionsForSpaces } from "@/lib/billing/service";
 import { deleteSession } from "@/lib/session";
 
 const ProfileSchema = z.object({
@@ -92,6 +93,10 @@ export async function deleteAccountAction(_prev: ActionResult, formData: FormDat
   const spacesToDelete = memberships
     .filter((m) => m.space.type === "PERSONAL" || m.space._count.memberships <= 1)
     .map((m) => m.spaceId);
+
+  if (!(await cancelSubscriptionsForSpaces(spacesToDelete))) {
+    return fail("Não foi possível cancelar a assinatura da sua família agora. Tente novamente em instantes.");
+  }
 
   await db.$transaction([
     db.space.deleteMany({ where: { id: { in: spacesToDelete } } }),

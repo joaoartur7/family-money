@@ -78,6 +78,44 @@ Para convidar alguém, o host compartilha o código (ex.: `SOUZ-AFAM`) ou o link
 
 Em produção, **não** rode o seed: ele cria as contas de demonstração, com senha pública.
 
+## Vender o Premium (Stripe)
+
+O Family Money já vem pronto para cobrar uma assinatura **por família**:
+
+| | Grátis | Premium |
+|---|---|---|
+| Espaço Pessoal completo | ✓ | ✓ |
+| Família com membros convidados | só o host | ✓ ilimitados |
+| Preço | R$ 0 | R$ 14,90/mês ou R$ 149,00/ano, pago só pelo host |
+
+- **Cartão de crédito, Apple Pay e Google Pay:** assinatura que renova sozinha (mensal ou anual). O host troca o cartão, muda o plano e cancela em **Plano → Gerenciar assinatura** (portal da Stripe).
+- **Pix:** paga 1 mês ou 1 ano de uma vez, sem renovação automática. Um novo Pix soma tempo ao que ainda resta. Quem pagou com Pix e depois assina com cartão só começa a ser cobrado quando o período pago acaba.
+- **Quando o Premium acaba**, nada é apagado: o host continua usando a família, os outros membros ficam bloqueados e os convites param até a renovação.
+- **Enquanto `STRIPE_SECRET_KEY` não estiver configurada, a cobrança fica desligada** e tudo continua liberado, como antes.
+
+### Antes de começar
+
+- **Conta na Stripe Brasil**, com CPF (pessoa física) ou CNPJ (MEI/empresa) e uma conta corrente no mesmo CPF ou CNPJ para receber os repasses.
+- **Vercel Pro**: o plano gratuito (Hobby) da Vercel é só para uso pessoal e não comercial.
+- Vale conversar com um contador sobre a emissão de notas e os impostos.
+
+### Configurar (comece no modo de teste)
+
+1. No painel da Stripe, ative o **modo de teste**, abra **Desenvolvedores → Chaves de API** e copie a **chave secreta** (`sk_test_...`).
+2. Na Vercel, em **Settings → Environment Variables**, crie `STRIPE_SECRET_KEY` com essa chave (marque como *Sensitive*).
+3. Na Stripe, em **Desenvolvedores → Webhooks → Adicionar destino**, use o endereço `https://SEU-SITE/api/stripe/webhook` e selecione os eventos:
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused` e `customer.subscription.resumed`.
+4. Copie o **segredo de assinatura** do webhook (`whsec_...`) para a variável `STRIPE_WEBHOOK_SECRET` na Vercel.
+5. Na Stripe, em **Configurações → Formas de pagamento**, ative **Cartões**, **Apple Pay**, **Google Pay** e **Pix**.
+6. Na Vercel, faça um **Redeploy** para as variáveis valerem.
+7. Teste: crie uma família, abra **Plano** e assine com o cartão de teste `4242 4242 4242 4242` (qualquer validade futura e qualquer CVC).
+
+O produto, os preços e a configuração do portal são criados automaticamente na Stripe na primeira compra. Para mudar o preço, altere `src/lib/billing/plans.ts`: os novos clientes pagam o novo valor, e quem já assina continua no preço antigo.
+
+Para **vender de verdade**, conclua a ativação da conta na Stripe, repita os passos 1 a 6 no modo de produção (chave `sk_live_...` e um novo webhook) e faça um novo deploy.
+
+**Famílias que já existem** ficam no plano grátis quando a cobrança é ligada. Para deixar a sua própria família (ou a de alguém) sem custo, crie na Stripe um **cupom de 100% com duração "para sempre"** e um **código promocional**, e use o código no checkout. Nesse caso o cartão nem é pedido.
+
 ## Rodar no computador
 
 Pré-requisitos: **Node.js 20.19+** (recomendado o 22 LTS) e um **PostgreSQL**. O jeito mais simples de ter o banco é com Docker:
@@ -149,17 +187,20 @@ src/
     (auth)/            entrar e cadastro
     (app)/             dashboard, despesas, receitas, planejamento, contas,
                        cartoes, metas, relatorios, familia, configuracoes
+    (legal)/           termos de uso, política de privacidade e de cookies
     convite/[code]     página pública de convite
     api/exportar       exportação CSV
+    api/stripe/webhook webhook da Stripe (pagamentos e assinaturas)
   components/          UI (botões, campos, modais), gráficos e formulários
   lib/                 dinheiro, datas e faturas, consultas financeiras, sessão, banco
+  lib/billing/         planos e preços, regras de acesso Premium e integração com a Stripe
 docs/                  capturas de tela
 vercel.json            build da Vercel (aplica as migrações antes do next build)
 ```
 
 ## Privacidade (LGPD)
 
-- **Política de privacidade** em `/privacidade` e **Política de cookies** em `/cookies`, com links no rodapé de todas as páginas e no cadastro.
+- **Termos de uso** em `/termos`, **Política de privacidade** em `/privacidade` e **Política de cookies** em `/cookies`, com links no rodapé de todas as páginas e no cadastro. Os termos cobrem a assinatura, o cancelamento e o direito de arrependimento de 7 dias (art. 49 do CDC).
 - O app usa só dois cookies, ambos essenciais (`fm_session` e `fm_space`), e nenhum rastreador. Por isso não exibe banner de consentimento.
 - Cada pessoa pode **excluir a própria conta** em Configurações (com confirmação de senha). O espaço Pessoal e as famílias em que ela é o único membro são apagados. Quem é host de uma família com outros membros precisa transferir o papel de host antes.
 - O e-mail de contato exibido nas políticas fica em `src/lib/site.ts` e pode ser trocado pela variável de ambiente `CONTACT_EMAIL`.
@@ -169,6 +210,7 @@ vercel.json            build da Vercel (aplica as migrações antes do next buil
 - Em produção, o app se recusa a funcionar sem um `SESSION_SECRET` de pelo menos 32 caracteres, e também com o valor de exemplo do `.env.example`.
 - Os cookies de sessão são `httpOnly`, `sameSite=lax` e `secure` em produção. As senhas são guardadas apenas como hash bcrypt.
 - Cada consulta é filtrada pelo espaço (pessoal ou família) do usuário logado, e as ações conferem as permissões de host e membro no servidor.
+- O webhook da Stripe só aceita eventos com assinatura válida (`STRIPE_WEBHOOK_SECRET`). O pagamento acontece na página da Stripe: o app nunca recebe dados de cartão. Cada pagamento com Pix é registrado uma única vez, mesmo que o aviso chegue repetido.
 
 ## Logo
 

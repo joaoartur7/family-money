@@ -4,16 +4,21 @@ import {
   ArrowRight,
   ArrowUpCircle,
   ChartColumn,
+  Check,
   CreditCard,
   Landmark,
   LayoutDashboard,
   PiggyBank,
+  Sparkles,
   Target,
   Users,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { SiteFooter } from "@/components/site-footer";
 import { ButtonLink } from "@/components/ui/button";
+import { billingEnabled } from "@/lib/billing/config";
+import { FREE_FEATURES, PREMIUM, PREMIUM_FEATURES, yearlySavingsMonths } from "@/lib/billing/plans";
+import { formatBRL } from "@/lib/money";
 
 const FEATURES = [
   { icon: LayoutDashboard, title: "Dashboard", text: "Saldo total, receitas, despesas e patrimônio em uma única tela." },
@@ -89,6 +94,67 @@ function Preview() {
   );
 }
 
+function PlanFeature({ children }: { children: React.ReactNode }) {
+  return (
+    <li className="flex gap-2.5 text-sm">
+      <Check className="mt-0.5 size-4 shrink-0 text-primary" />
+      <span>{children}</span>
+    </li>
+  );
+}
+
+function Pricing() {
+  return (
+    <section id="planos" className="border-t border-border">
+      <div className="mx-auto max-w-4xl px-6 py-20">
+        <h2 className="text-center text-2xl font-semibold tracking-tight sm:text-3xl">Comece grátis. Assine quando a família entrar.</h2>
+        <p className="mx-auto mt-3 max-w-lg text-center text-muted">
+          O espaço Pessoal é grátis para sempre. No Premium, só o host paga e todos da família usam.
+        </p>
+        <div className="mt-12 grid gap-4 md:grid-cols-2">
+          <div className="flex flex-col rounded-2xl border border-border bg-surface p-7">
+            <h3 className="font-semibold">Grátis</h3>
+            <p className="tabular mt-3 text-4xl font-semibold tracking-tight">R$ 0</p>
+            <p className="text-sm text-muted">para sempre</p>
+            <ul className="mb-7 mt-6 space-y-2.5">
+              {FREE_FEATURES.map((f) => (
+                <PlanFeature key={f}>{f}</PlanFeature>
+              ))}
+            </ul>
+            <ButtonLink href="/cadastro" variant="outline" size="lg" className="mt-auto">
+              Criar conta grátis
+            </ButtonLink>
+          </div>
+          <div className="relative flex flex-col rounded-2xl border-2 border-primary bg-surface p-7 shadow-sm">
+            <span className="absolute -top-3 left-7 inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold text-primary-fg">
+              <Sparkles className="size-3" /> Para a família
+            </span>
+            <h3 className="font-semibold">Premium</h3>
+            <p className="tabular mt-3 text-4xl font-semibold tracking-tight">
+              {formatBRL(PREMIUM.priceCents.month)}
+              <span className="text-base font-normal text-muted">/mês</span>
+            </p>
+            <p className="text-sm text-muted">
+              ou {formatBRL(PREMIUM.priceCents.year)}/ano ({yearlySavingsMonths()} meses grátis) · por família
+            </p>
+            <ul className="mb-7 mt-6 space-y-2.5">
+              <PlanFeature>Tudo do plano Grátis</PlanFeature>
+              {PREMIUM_FEATURES.map((f) => (
+                <PlanFeature key={f}>{f}</PlanFeature>
+              ))}
+            </ul>
+            <ButtonLink href="/cadastro" size="lg" className="mt-auto">
+              Começar agora
+              <ArrowRight />
+            </ButtonLink>
+            <p className="mt-3 text-center text-[12px] text-muted">Cartão, Apple Pay, Google Pay ou Pix · cancele quando quiser</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function LandingPage() {
   return (
     <div className="min-h-dvh">
@@ -143,6 +209,8 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
+
+        {billingEnabled() ? <Pricing /> : null}
       </main>
 
       <footer className="border-t border-border">

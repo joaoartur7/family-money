@@ -79,6 +79,7 @@ model Space {
   budgets         Budget[]
   goals           Goal[]
   invoicePayments InvoicePayment[]
+  plan            FamilyPlan?
 }
 
 model Membership {
@@ -257,4 +258,42 @@ model GoalContribution {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([goalId])
+}
+
+/// Assinatura Premium de uma família (cobrança via Stripe). Quem paga é o host;
+/// todos os membros da família usam. O espaço Pessoal é sempre grátis.
+model FamilyPlan {
+  id                   String    @id @default(cuid())
+  spaceId              String    @unique
+  stripeCustomerId     String?   @unique
+  /// Assinatura recorrente (cartão, Apple Pay, Google Pay)
+  stripeSubscriptionId String?   @unique
+  status               String? // status da assinatura na Stripe: active, trialing, past_due, canceled...
+  interval             String? // "month" | "year"
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean   @default(false)
+  /// Acesso pago com Pix (sem renovação automática)
+  prepaidUntil         DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  space    Space         @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  payments PlanPayment[]
+}
+
+/// Pagamentos avulsos (Pix) que estendem o acesso Premium.
+model PlanPayment {
+  id                      String   @id @default(cuid())
+  planId                  String
+  stripeCheckoutSessionId String   @unique
+  method                  String // "pix"
+  interval                String // "month" | "year"
+  amountCents             Int
+  periodStart             DateTime
+  periodEnd               DateTime
+  createdAt               DateTime @default(now())
+
+  plan FamilyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId])
 }

@@ -236,3 +236,8 @@ export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
   future: "Futura",
   empty: "Sem lançamentos",
 };
+
+/** Data de um instante real (ex.: renovação da assinatura) no fuso do app: "06/01/2027". */
+export function formatInstant(date: Date) {
+  return new Intl.DateTimeFormat("pt-BR", { timeZone: APP_TIMEZONE }).format(date);
+}

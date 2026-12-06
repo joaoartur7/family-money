@@ -68,6 +68,15 @@ export default function CookiesPage() {
         <li>Cookies de estatística ou de análise de comportamento (como Google Analytics).</li>
         <li>Botões, pixels ou rastreadores de redes sociais.</li>
       </ul>
+      <p>
+        <strong>Pagamentos:</strong> quando você assina o Premium, o pagamento acontece numa página da Stripe
+        (checkout.stripe.com), fora do Family Money. Essa página usa os próprios cookies da Stripe, inclusive para
+        prevenção de fraudes, conforme a{" "}
+        <a href="https://stripe.com/br/legal/cookies-policy" target="_blank" rel="noreferrer">
+          política de cookies da Stripe
+        </a>
+        . As páginas do Family Money não carregam scripts da Stripe.
+      </p>
 
       <h2>5. Por que não pedimos consentimento</h2>
       <p>
