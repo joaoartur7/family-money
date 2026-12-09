@@ -17,6 +17,7 @@ import { iconFor } from "@/components/category-icon";
 import { COLOR_SWATCHES, GOAL_TYPE_ICON, GOAL_TYPE_LABEL } from "@/lib/defaults";
 import { formatBRL } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
+import { OwnerField, type OwnerOptions } from "@/components/family/owner-field";
 import { cn } from "@/lib/utils";
 
 type GoalType = keyof typeof GOAL_TYPE_LABEL;
@@ -28,6 +29,7 @@ export type GoalInitial = {
   targetCents: number;
   deadline: string | null;
   color: string;
+  ownerId: string | null;
 };
 
 function localToday() {
@@ -36,7 +38,7 @@ function localToday() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export function GoalForm({ initial, onDone }: { initial?: GoalInitial; onDone?: () => void }) {
+export function GoalForm({ initial, onDone, owners }: { initial?: GoalInitial; onDone?: () => void; owners?: OwnerOptions }) {
   const [state, action, pending] = useActionForm(saveGoalAction, () => onDone?.());
   const [type, setType] = useState<GoalType>(initial?.type ?? "RESERVE");
   const fe = state?.fieldErrors ?? {};
@@ -91,6 +93,7 @@ export function GoalForm({ initial, onDone }: { initial?: GoalInitial; onDone?: 
           <MoneyInput id="goal-initial" name="initial" />
         </Field>
       ) : null}
+      {owners ? <OwnerField id="goal-owner" label="Responsável" owners={owners} value={initial ? initial.ownerId : undefined} /> : null}
       <Field label="Cor">
         <ColorPicker name="color" colors={COLOR_SWATCHES} defaultValue={initial?.color} />
       </Field>
@@ -107,10 +110,10 @@ export function GoalForm({ initial, onDone }: { initial?: GoalInitial; onDone?: 
   );
 }
 
-export function GoalDialog({ trigger, initial }: { trigger: ReactNode; initial?: GoalInitial }) {
+export function GoalDialog({ trigger, initial, owners }: { trigger: ReactNode; initial?: GoalInitial; owners?: OwnerOptions }) {
   return (
     <DialogTrigger trigger={trigger} title={initial ? "Editar meta" : "Nova meta financeira"}>
-      {(close) => <GoalForm initial={initial} onDone={close} />}
+      {(close) => <GoalForm initial={initial} onDone={close} owners={owners} />}
     </DialogTrigger>
   );
 }
@@ -197,10 +200,12 @@ export function GoalActions({
   canEdit,
   contributions,
   locked = false,
+  owners,
 }: {
   goal: GoalInitial;
   canEdit: boolean;
   contributions: ContributionItem[];
+  owners?: OwnerOptions;
   /** Além do limite do plano Grátis: dá para excluir, não editar. */
   locked?: boolean;
 }) {
@@ -219,7 +224,7 @@ export function GoalActions({
         ]}
       />
       <Modal open={mode === "edit"} onClose={() => setMode(null)} title="Editar meta">
-        <GoalForm initial={goal} onDone={() => setMode(null)} />
+        <GoalForm initial={goal} owners={owners} onDone={() => setMode(null)} />
       </Modal>
       <Modal open={mode === "history"} onClose={() => setMode(null)} title={`Histórico · ${goal.name}`}>
         {contributions.length === 0 ? (

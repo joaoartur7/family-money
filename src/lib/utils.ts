@@ -17,6 +17,18 @@ export function firstName(name: string) {
   return name.trim().split(/\s+/)[0] ?? name;
 }
 
+/** Texto seguro para nome de arquivo: "Júlia" -> "julia". */
+export function fileSlug(text: string) {
+  return (
+    text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "membro"
+  );
+}
+
 /** Percentual seguro (0 quando o total é zero). */
 export function percent(part: number, total: number) {
   if (!total) return 0;

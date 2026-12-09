@@ -2,10 +2,14 @@ import type { NextRequest } from "next/server";
 import { getContext, getCurrentUser } from "@/lib/auth";
 import { getReportData, resolveReportPeriod } from "@/lib/report/data";
 import { renderReportPdf } from "@/lib/report/pdf";
+import { MEMBER_PARAM, resolveMemberView } from "@/lib/member-view";
+import { fileSlug } from "@/lib/utils";
 
 /**
  * Baixa o relatório do período em PDF (?periodo=3|6|12|ano), o mesmo da
- * página Relatórios. Exportar (PDF ou CSV) é do Premium.
+ * página Relatórios. Na família, ?membro=<id> faz o relatório de um membro
+ * (o anfitrião vê qualquer um; os outros, só o próprio). Exportar (PDF ou
+ * CSV) é do Premium.
  */
 export async function GET(request: NextRequest) {
   if (!(await getCurrentUser())) return new Response("Não autorizado", { status: 401 });
@@ -16,16 +20,19 @@ export async function GET(request: NextRequest) {
       headers: { "Content-Type": "text/plain; charset=utf-8" },
     });
   }
-  const period = resolveReportPeriod(request.nextUrl.searchParams.get("periodo"), false);
+  const sp = request.nextUrl.searchParams;
+  const period = resolveReportPeriod(sp.get("periodo"), false);
+  const view = resolveMemberView(ctx, sp.get(MEMBER_PARAM));
 
-  const report = await getReportData(ctx, period);
-  const spaceName = ctx.isFamily ? ctx.space.name : "Pessoal";
+  const report = await getReportData(ctx, period, view);
+  const spaceName = !ctx.isFamily ? "Pessoal" : view.member ? `${ctx.space.name} · ${view.member.name}` : ctx.space.name;
   const pdf = await renderReportPdf(report, { spaceName, period });
+  const who = view.member ? `_${fileSlug(view.member.name.split(" ")[0])}` : "";
 
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="prospera-system_relatorio_${period.from}_${period.to}.pdf"`,
+      "Content-Disposition": `attachment; filename="prospera-system_relatorio${who}_${period.from}_${period.to}.pdf"`,
       "Cache-Control": "private, no-store",
     },
   });

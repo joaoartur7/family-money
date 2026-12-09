@@ -11,6 +11,7 @@ import { ColorPicker } from "@/components/ui/pickers";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Button } from "@/components/ui/button";
 import { ACCOUNT_TYPE_LABEL, COLOR_SWATCHES } from "@/lib/defaults";
+import { OwnerField, type OwnerOptions } from "@/components/family/owner-field";
 
 export type AccountInitial = {
   id: string;
@@ -19,6 +20,7 @@ export type AccountInitial = {
   type: keyof typeof ACCOUNT_TYPE_LABEL;
   initialBalanceCents: number;
   color: string;
+  ownerId: string | null;
 };
 
 function localToday() {
@@ -27,7 +29,7 @@ function localToday() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export function AccountForm({ initial, onDone }: { initial?: AccountInitial; onDone?: () => void }) {
+export function AccountForm({ initial, onDone, owners }: { initial?: AccountInitial; onDone?: () => void; owners?: OwnerOptions }) {
   const [state, action, pending] = useActionForm(saveAccountAction, () => onDone?.());
   const fe = state?.fieldErrors ?? {};
   return (
@@ -55,6 +57,7 @@ export function AccountForm({ initial, onDone }: { initial?: AccountInitial; onD
           <MoneyInput id="acc-balance" name="initialBalance" defaultCents={initial?.initialBalanceCents ?? null} />
         </Field>
       </div>
+      {owners ? <OwnerField id="acc-owner" label="Titular" owners={owners} value={initial ? initial.ownerId : undefined} /> : null}
       <Field label="Cor">
         <ColorPicker name="color" colors={COLOR_SWATCHES} defaultValue={initial?.color} />
       </Field>
@@ -71,10 +74,10 @@ export function AccountForm({ initial, onDone }: { initial?: AccountInitial; onD
   );
 }
 
-export function AccountDialog({ trigger, initial }: { trigger: ReactNode; initial?: AccountInitial }) {
+export function AccountDialog({ trigger, initial, owners }: { trigger: ReactNode; initial?: AccountInitial; owners?: OwnerOptions }) {
   return (
     <DialogTrigger trigger={trigger} title={initial ? "Editar conta" : "Nova conta"}>
-      {(close) => <AccountForm initial={initial} onDone={close} />}
+      {(close) => <AccountForm initial={initial} onDone={close} owners={owners} />}
     </DialogTrigger>
   );
 }

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { db } from "@/lib/db";
 import { canModify, getContext } from "@/lib/auth";
+import { validOwner } from "@/lib/member-view";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { MAX_CENTS, parseMoneyToCents } from "@/lib/money";
 import { dateFromISO, isValidISODate } from "@/lib/dates";
@@ -25,6 +26,7 @@ const GoalSchema = z.object({
     .optional()
     .refine((v) => !v || isValidISODate(v), { message: "Data inválida." }),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#0d9488"),
+  ownerId: z.string().optional(),
 });
 
 export async function saveGoalAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
@@ -36,6 +38,7 @@ export async function saveGoalAction(_prev: ActionResult, formData: FormData): P
     target: formData.get("target") ?? "",
     deadline: (formData.get("deadline") as string) || undefined,
     color: formData.get("color") || undefined,
+    ownerId: (formData.get("ownerId") as string) || undefined,
   });
   if (!parsed.success) return fail("Revise os campos destacados.", zodFieldErrors(parsed.error.issues));
   const d = parsed.data;
@@ -45,6 +48,8 @@ export async function saveGoalAction(_prev: ActionResult, formData: FormData): P
     targetCents: d.target,
     deadline: d.deadline ? dateFromISO(d.deadline) : null,
     color: d.color,
+    // Responsável só existe na família e precisa ser membro dela; vazio = meta da família.
+    ownerId: ctx.isFamily ? validOwner(ctx, d.ownerId) : null,
   };
   if (id) {
     const goal = await db.goal.findFirst({ where: { id, spaceId: ctx.spaceId } });

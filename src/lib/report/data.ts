@@ -1,7 +1,15 @@
 import type { AppContext } from "@/lib/auth";
 import { FREE_LIMITS } from "@/lib/billing/plans";
 import { db } from "@/lib/db";
-import { getCategoryBreakdown, getMemberBreakdown, getMonthlySeries, getNetWorthSeries, transactionInclude } from "@/lib/finance";
+import {
+  getAccountsBalanceSeries,
+  getCategoryBreakdown,
+  getMemberBreakdown,
+  getMonthlySeries,
+  getNetWorthSeries,
+  transactionInclude,
+} from "@/lib/finance";
+import type { MemberView } from "@/lib/member-view";
 import { freeHistoryStart } from "@/lib/limits";
 import { addMonths, capitalize, currentMonth, monthLabel, monthRange, monthsBetween } from "@/lib/dates";
 
@@ -29,19 +37,34 @@ export function periodLabel(period: ReportPeriod) {
   return `${capitalize(monthLabel(period.from))} – ${monthLabel(period.to)}`;
 }
 
-/** Tudo o que a página de Relatórios e o PDF mostram, para o espaço ativo. */
-export async function getReportData(ctx: AppContext, period: ReportPeriod) {
+/**
+ * Tudo o que a página de Relatórios e o PDF mostram, para o espaço ativo.
+ * Com um membro escolhido (família): só os lançamentos em que ele é o
+ * responsável, e o patrimônio vira o saldo das contas de que ele é titular.
+ */
+export async function getReportData(ctx: AppContext, period: ReportPeriod, view?: MemberView) {
   const months = monthsBetween(period.from, period.to);
   const range = { start: monthRange(period.from).start, end: monthRange(period.to).end };
+  const memberId = view?.memberId ?? null;
+  const byMember = memberId ? { memberId } : {};
+  const memberAccounts = memberId
+    ? await db.account.findMany({ where: { spaceId: ctx.spaceId, ownerId: memberId }, select: { id: true } })
+    : [];
 
-  const [series, netWorth, expenseCats, incomeCats, byMember, topExpenses] = await Promise.all([
-    getMonthlySeries(ctx.spaceId, months),
-    getNetWorthSeries(ctx.spaceId, months),
-    getCategoryBreakdown(ctx.spaceId, range, "EXPENSE"),
-    getCategoryBreakdown(ctx.spaceId, range, "INCOME"),
-    ctx.isFamily ? getMemberBreakdown(ctx.spaceId, range) : Promise.resolve(null),
+  const [series, netWorth, expenseCats, incomeCats, memberTotals, topExpenses] = await Promise.all([
+    getMonthlySeries(ctx.spaceId, months, byMember),
+    memberId
+      ? getAccountsBalanceSeries(
+          ctx.spaceId,
+          memberAccounts.map((a) => a.id),
+          months,
+        )
+      : getNetWorthSeries(ctx.spaceId, months),
+    getCategoryBreakdown(ctx.spaceId, range, "EXPENSE", byMember),
+    getCategoryBreakdown(ctx.spaceId, range, "INCOME", byMember),
+    ctx.isFamily && !memberId ? getMemberBreakdown(ctx.spaceId, range) : Promise.resolve(null),
     db.transaction.findMany({
-      where: { spaceId: ctx.spaceId, type: "EXPENSE", date: { gte: range.start, lt: range.end } },
+      where: { spaceId: ctx.spaceId, type: "EXPENSE", date: { gte: range.start, lt: range.end }, ...byMember },
       include: transactionInclude,
       orderBy: { amountCents: "desc" },
       take: 8,
@@ -52,9 +75,9 @@ export async function getReportData(ctx: AppContext, period: ReportPeriod) {
   const expense = series.reduce((s, r) => s + r.expense, 0);
   const net = income - expense;
 
-  const members = byMember
+  const members = memberTotals
     ? ctx.members
-        .map((m) => ({ label: m.name.split(" ")[0], value: byMember.get(m.id)?.expense ?? 0, color: m.color }))
+        .map((m) => ({ label: m.name.split(" ")[0], value: memberTotals.get(m.id)?.expense ?? 0, color: m.color }))
         .filter((m) => m.value > 0)
         .sort((a, b) => b.value - a.value)
     : [];
@@ -63,6 +86,8 @@ export async function getReportData(ctx: AppContext, period: ReportPeriod) {
     months,
     series,
     netWorth,
+    /** Visão de um membro: o patrimônio é o saldo das contas dele (false se ele não for titular de nenhuma). */
+    member: memberId ? { name: view!.label, hasAccounts: memberAccounts.length > 0 } : null,
     expenseCats,
     incomeCats,
     members,

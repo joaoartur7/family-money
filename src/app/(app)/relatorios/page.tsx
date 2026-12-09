@@ -15,6 +15,8 @@ import { StatCard } from "@/components/ui/stat-card";
 import { CategoryIcon } from "@/components/category-icon";
 import { CashflowChart, CategoryDonut, HorizontalBars, NetWorthChart } from "@/components/charts/charts";
 import { UpgradeNotice } from "@/components/billing/plan-limits";
+import { memberQuery, resolveMemberView } from "@/lib/member-view";
+import { MemberViewSelect } from "@/components/family/member-view-select";
 
 export const metadata: Metadata = { title: "Relatórios" };
 
@@ -23,7 +25,10 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
   const sp = await searchParams;
   const limits = await getPlanLimits();
   const period = resolveReportPeriod(sp.periodo, limits.limited);
-  const { months, series, netWorth, expenseCats, incomeCats, members, topExpenses, totals } = await getReportData(ctx, period);
+  const view = resolveMemberView(ctx, sp.membro);
+  const mq = memberQuery(view);
+  const { months, series, netWorth, expenseCats, incomeCats, members, topExpenses, totals, member } = await getReportData(ctx, period, view);
+  const memberFirst = view.member ? (view.member.id === ctx.user.id ? "você" : view.member.name.split(" ")[0]) : null;
   const { income, expense, net, savingsRate, avgExpense } = totals;
   const periodLabel = formatPeriod(period);
 
@@ -31,16 +36,17 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
     <>
       <PageHeader
         title="Relatórios"
-        description={periodLabel}
+        description={view.member ? `${periodLabel} · ${view.member.id === ctx.user.id ? "Só você" : view.member.name}` : periodLabel}
         actions={
           <>
+            {view.options ? <MemberViewSelect options={view.options} value={view.memberId} /> : null}
             <nav className="inline-flex rounded-xl border border-border bg-surface p-1" aria-label="Período">
               {REPORT_PERIODS.map((p, i) => {
                 const premiumOnly = limits.limited && i > 0;
                 return (
                   <Link
                     key={p.value}
-                    href={premiumOnly ? "/plano" : `/relatorios?periodo=${p.value}`}
+                    href={premiumOnly ? "/plano" : `/relatorios?periodo=${p.value}${mq}`}
                     scroll={false}
                     aria-current={period.key === p.value ? "page" : undefined}
                     title={premiumOnly ? "Disponível no Premium" : undefined}
@@ -69,11 +75,11 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
               </>
             ) : (
               <>
-                <a href={`/api/relatorio?periodo=${period.key}`} className={buttonClass("outline")} download>
+                <a href={`/api/relatorio?periodo=${period.key}${mq}`} className={buttonClass("outline")} download>
                   <FileDown />
                   Baixar PDF
                 </a>
-                <a href={`/api/exportar?de=${period.from}&ate=${period.to}`} className={buttonClass("outline")} download>
+                <a href={`/api/exportar?de=${period.from}&ate=${period.to}${mq}`} className={buttonClass("outline")} download>
                   <Download />
                   Exportar CSV
                 </a>
@@ -114,15 +120,30 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
         </Card>
         <Card>
           <CardHeader
-            title="Evolução do patrimônio"
-            description="Saldos iniciais + receitas − despesas acumuladas"
-            action={netWorth.length ? <span className="tabular text-[15px] font-semibold">{formatBRL(netWorth[netWorth.length - 1].value)}</span> : null}
+            title={member ? "Saldo das contas" : "Evolução do patrimônio"}
+            description={
+              member
+                ? `Contas de que ${memberFirst === "você" ? "você é" : `${memberFirst} é`} titular, no fim de cada mês`
+                : "Saldos iniciais + receitas − despesas acumuladas"
+            }
+            action={
+              netWorth.length && (!member || member.hasAccounts) ? (
+                <span className="tabular text-[15px] font-semibold">{formatBRL(netWorth[netWorth.length - 1].value)}</span>
+              ) : null
+            }
           />
           <div className="p-5 pt-4">
-            <NetWorthChart
-              data={netWorth.map((n) => ({ label: months.length > 6 ? monthShortLabel(n.month) : monthAbbr(n.month), fullLabel: capitalize(monthLabel(n.month)), value: n.value }))}
-              height={306}
-            />
+            {member && !member.hasAccounts ? (
+              <p className="py-8 text-center text-sm text-muted">
+                {memberFirst === "você" ? "Você não é" : `${memberFirst} não é`} titular de nenhuma conta. Para mudar, edite a conta em Contas e
+                escolha o titular.
+              </p>
+            ) : (
+              <NetWorthChart
+                data={netWorth.map((n) => ({ label: months.length > 6 ? monthShortLabel(n.month) : monthAbbr(n.month), fullLabel: capitalize(monthLabel(n.month)), value: n.value }))}
+                height={306}
+              />
+            )}
           </div>
         </Card>
       </div>
@@ -169,7 +190,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
         </Card>
       </div>
 
-      {ctx.isFamily ? (
+      {ctx.isFamily && !view.memberId ? (
         <Card className="mt-6">
           <CardHeader title="Despesas por membro" description="Quem é responsável por cada gasto da família" />
           <div className="p-5 pt-4">

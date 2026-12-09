@@ -61,6 +61,8 @@ model User {
   memberRecurrences   Recurrence[]       @relation("RecurrenceMember")
   contributions       GoalContribution[]
   heldCards           CreditCard[]       @relation("CardHolder")
+  ownedAccounts       Account[]          @relation("AccountOwner")
+  ownedGoals          Goal[]             @relation("GoalOwner")
 }
 
 /// Um "espaço" agrupa todos os dados financeiros. Cada usuário tem um espaço
@@ -107,10 +109,13 @@ model Account {
   initialBalanceCents Int         @default(0)
   color               String      @default("#0d9488")
   archived            Boolean     @default(false)
+  /// Titular da conta na família (null = da família, de todos)
+  ownerId             String?
   createdById         String?
   createdAt           DateTime    @default(now())
 
   space            Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  owner            User?            @relation("AccountOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   transactions     Transaction[]    @relation("TransactionAccount")
   incomingTransfer Transaction[]    @relation("TransactionToAccount")
   invoicePayments  InvoicePayment[]
@@ -259,10 +264,10 @@ model Recurrence {
   annualRateBp           Int? // juros ao ano, em centésimos de % (SAC)
   monthlyDecreaseCents   Int? // quanto a parcela cai por mês (SAC)
 
-  active      Boolean         @default(true)
+  active      Boolean   @default(true)
   canceledAt  DateTime?
   createdById String?
-  createdAt   DateTime        @default(now())
+  createdAt   DateTime  @default(now())
 
   space        Space         @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   card         CreditCard?   @relation(fields: [cardId], references: [id], onDelete: Cascade)
@@ -317,10 +322,13 @@ model Goal {
   targetCents Int
   deadline    DateTime?
   color       String    @default("#0d9488")
+  /// Responsável pela meta na família (null = meta da família, de todos)
+  ownerId     String?
   createdById String?
   createdAt   DateTime  @default(now())
 
   space         Space              @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  owner         User?              @relation("GoalOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   contributions GoalContribution[]
 
   @@index([spaceId])

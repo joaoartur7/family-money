@@ -75,8 +75,11 @@ export function FilterBar({
           onClick={() => {
             setQ("");
             const params = new URLSearchParams();
-            const mes = searchParams.get("mes");
-            if (mes) params.set("mes", mes);
+            // Mantém o mês e o membro escolhido no topo da página.
+            for (const keep of ["mes", "membro"]) {
+              const v = searchParams.get(keep);
+              if (v) params.set(keep, v);
+            }
             startTransition(() => router.replace(`${pathname}?${params.toString()}`, { scroll: false }));
           }}
           className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[13px] font-medium text-muted hover:bg-surface-2 hover:text-fg"

@@ -8,14 +8,17 @@ import { Modal } from "@/components/ui/modal";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { FormError } from "@/components/ui/field";
 import { AccountForm, type AccountInitial } from "@/components/accounts/account-forms";
+import type { OwnerOptions } from "@/components/family/owner-field";
 
 export function AccountActions({
   account,
   archived,
   locked = false,
+  owners,
 }: {
   account: AccountInitial;
   archived: boolean;
+  owners?: OwnerOptions;
   /** Além do limite do plano Grátis: dá para arquivar ou excluir, não editar. */
   locked?: boolean;
 }) {
@@ -47,7 +50,7 @@ export function AccountActions({
         />
       )}
       <Modal open={editing} onClose={() => setEditing(false)} title="Editar conta">
-        <AccountForm initial={account} onDone={() => setEditing(false)} />
+        <AccountForm initial={account} owners={owners} onDone={() => setEditing(false)} />
       </Modal>
       <Modal open={notice !== null} onClose={() => setNotice(null)} title="Não deu para reativar" size="sm">
         <div className="space-y-4">

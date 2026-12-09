@@ -19,7 +19,7 @@
 | Módulo | O que faz |
 | --- | --- |
 | **Dashboard** | Saldo em contas, receitas e despesas do mês (com variação contra o mês anterior), patrimônio líquido, fluxo de caixa de 6 meses, gastos por categoria, últimas movimentações, próximos vencimentos, orçamento e metas. |
-| **Despesas** | Registro e categorização de gastos, pagos com conta ou cartão, com status pago/a pagar, filtros (categoria, conta/cartão, membro, status, busca) e resumo por categoria. **Gastos fixos** (Premium): contas do mês (água, luz, internet, aluguel) que aparecem todo mês como "a pagar" até serem marcadas como pagas, e financiamentos (casa, carro) com valor total, entrada, parcelas fixas, SAC ou reajustadas, parcelas já pagas e quanto falta. |
+| **Despesas** | Registro e categorização de gastos, pagos com conta ou cartão, com status pago/a pagar, filtros (categoria, conta/cartão, status, busca) e resumo por categoria. **Gastos fixos** (Premium): contas do mês (água, luz, internet, aluguel) que aparecem todo mês como "a pagar" até serem marcadas como pagas, e financiamentos (casa, carro) com valor total, entrada, parcelas fixas, SAC ou reajustadas, parcelas já pagas e quanto falta. |
 | **Receitas** | Salários, rendimentos, freelas e outras entradas, com recebido/a receber. **Receitas fixas** (Premium; salário, aluguel recebido, pensão) aparecem todo mês como "a receber" até serem marcadas como recebidas. |
 | **Planejamento** | Orçamento mensal com limite por categoria, alertas de atenção (≥ 80%) e estouro, "copiar mês anterior" e lista de gastos sem limite. |
 | **Contas** | Conta corrente, poupança, investimentos, carteira e outras; saldo calculado a partir dos lançamentos, transferências entre contas e arquivamento. |
@@ -42,6 +42,8 @@ Cada pessoa tem um **espaço Pessoal**, privado, criado no cadastro. Ela também
 | Ação | Host | Membro |
 | --- | :---: | :---: |
 | Ver todos os dados da família | ✅ | ✅ |
+| Filtrar por membro (despesas, receitas, contas, cartões, metas e relatórios) | qualquer membro | só ele mesmo |
+| Baixar relatório (PDF/CSV) de um membro | qualquer membro | só ele mesmo |
 | Registrar despesas, receitas, contas, cartões, metas e limites | ✅ | ✅ |
 | Editar ou excluir o que **ele mesmo** criou | ✅ | ✅ |
 | Editar ou excluir o que **outros** criaram | ✅ | — |
@@ -52,6 +54,14 @@ Cada pessoa tem um **espaço Pessoal**, privado, criado no cadastro. Ela também
 | Sair da família | depois de transferir o host | ✅ |
 
 Para convidar alguém, o host compartilha o código (ex.: `SOUZ-AFAM`) ou o link `/convite/CÓDIGO`. Quem não tem conta pode se cadastrar já com o código e cai direto no espaço da família. Em lançamentos da família é possível indicar **de quem** é o gasto ou a receita, e isso alimenta os relatórios por membro.
+
+**Filtro por membro.** Na família, o seletor **Ver** no topo de Despesas, Receitas, Contas, Cartões, Metas e Relatórios alterna entre **Família toda** e um membro. O host escolhe qualquer membro; os outros só veem **Família toda** ou **Só eu**. O que conta para cada membro:
+
+- **Despesas e receitas:** o responsável do lançamento.
+- **Contas:** o **Titular** da conta (campo no cadastro da conta). Contas sem titular são **da família** e só aparecem em Família toda.
+- **Cartões:** o titular do cartão.
+- **Metas:** o **Responsável** da meta. Metas sem responsável são da família.
+- **Relatórios:** os números do membro; no lugar do patrimônio, o saldo das contas de que ele é titular. O PDF e o CSV baixados seguem o mesmo filtro.
 
 <p align="center">
   <img src="docs/familia-escuro.webp" alt="Gestão familiar" width="900" />

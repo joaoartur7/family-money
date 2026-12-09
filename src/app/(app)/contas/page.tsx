@@ -16,6 +16,8 @@ import { AccountActions } from "@/components/accounts/account-actions";
 import { LockedBadge, UpgradeButton, UpgradeNotice } from "@/components/billing/plan-limits";
 import { TransactionList } from "@/components/transactions/transaction-list";
 import { cn } from "@/lib/utils";
+import { ownerOptions, resolveMemberView } from "@/lib/member-view";
+import { MemberViewSelect } from "@/components/family/member-view-select";
 
 export const metadata: Metadata = { title: "Contas" };
 
@@ -27,15 +29,26 @@ const TYPE_ICON = {
   OTHER: Building2,
 } as const;
 
-export default async function AccountsPage() {
+export default async function AccountsPage({ searchParams }: PageProps<"/contas">) {
   const ctx = await getContext();
-  const [accounts, cards, transfers, options, limits] = await Promise.all([
+  const view = resolveMemberView(ctx, (await searchParams).membro);
+  const [allAccounts, allCards, options, limits] = await Promise.all([
     getAccountsWithBalances(ctx.spaceId),
     getCardsSummary(ctx.spaceId),
-    listTransactions(ctx.spaceId, { type: "TRANSFER", take: 8 }),
     getFormOptions(ctx),
     getPlanLimits(),
   ]);
+  // Visão de um membro: só as contas de que ele é titular e os cartões dele.
+  const accounts = view.memberId ? allAccounts.filter((a) => a.ownerId === view.memberId) : allAccounts;
+  const cards = view.memberId ? allCards.filter((c) => c.holderId === view.memberId) : allCards;
+  const transfers = await listTransactions(ctx.spaceId, {
+    type: "TRANSFER",
+    take: 8,
+    accountIds: view.memberId ? accounts.map((a) => a.id) : undefined,
+  });
+  const owners = ownerOptions(ctx, view.memberId ?? ctx.user.id);
+  const ownerName = new Map(ctx.members.map((m) => [m.id, m.name.split(" ")[0]]));
+  const ownerLabel = (id: string | null) => (id ? (ownerName.get(id) ?? "Ex-membro") : "Da família");
   const notice = limitNotice(limits, "accounts", ctx.usableSpaceIds.length > 1);
 
   const active = accounts.filter((a) => !a.archived);
@@ -49,6 +62,7 @@ export default async function AccountsPage() {
     <UpgradeButton label="Nova conta" />
   ) : (
     <AccountDialog
+      owners={owners}
       trigger={
         <Button>
           <Plus />
@@ -62,9 +76,14 @@ export default async function AccountsPage() {
     <>
       <PageHeader
         title="Contas"
-        description="Organize contas correntes, poupanças, investimentos e a carteira."
+        description={
+          view.member
+            ? `Só as contas de que ${view.member.id === ctx.user.id ? "você é" : `${view.member.name} é`} titular.`
+            : "Organize contas correntes, poupanças, investimentos e a carteira."
+        }
         actions={
           <>
+            {view.options ? <MemberViewSelect options={view.options} value={view.memberId} /> : null}
             <TransferDialog
               accounts={options.accounts.map((a) => ({ id: a.id, name: a.name }))}
               trigger={
@@ -96,8 +115,12 @@ export default async function AccountsPage() {
         <Card className="mt-6">
           <EmptyState
             icon={<Landmark />}
-            title="Nenhuma conta cadastrada"
-            description="Cadastre suas contas para acompanhar saldos e registrar receitas e despesas."
+            title={view.member ? "Nenhuma conta neste filtro" : "Nenhuma conta cadastrada"}
+            description={
+              view.member
+                ? `Nenhuma conta tem ${view.member.id === ctx.user.id ? "você" : view.member.name.split(" ")[0]} como titular. Para mudar, edite a conta e escolha o titular.`
+                : "Cadastre suas contas para acompanhar saldos e registrar receitas e despesas."
+            }
             action={newAccount}
           />
         </Card>
@@ -125,6 +148,7 @@ export default async function AccountsPage() {
                       <p className="truncate text-[12px] text-muted">
                         {ACCOUNT_TYPE_LABEL[a.type]}
                         {a.institution ? ` · ${a.institution}` : ""}
+                        {ctx.isFamily && !view.memberId ? ` · ${ownerLabel(a.ownerId)}` : ""}
                       </p>
                     </div>
                   </div>
@@ -139,7 +163,9 @@ export default async function AccountsPage() {
                         type: a.type,
                         initialBalanceCents: a.initialBalanceCents,
                         color: a.color,
+                        ownerId: a.ownerId,
                       }}
+                      owners={owners}
                     />
                   ) : null}
                 </div>
@@ -185,7 +211,9 @@ export default async function AccountsPage() {
                         type: a.type,
                         initialBalanceCents: a.initialBalanceCents,
                         color: a.color,
+                        ownerId: a.ownerId,
                       }}
+                      owners={owners}
                     />
                   ) : null}
                 </li>

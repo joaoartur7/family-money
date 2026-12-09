@@ -426,16 +426,25 @@ function tableHeader(w: Writer, cols: Column[]) {
 
 function drawHistory(w: Writer, report: ReportData) {
   const { doc } = w;
-  w.section("Histórico mensal", "Valores dos gráficos, mês a mês; patrimônio no fim de cada mês", 22 + 20 * 3);
+  // No relatório de um membro, a última coluna é o saldo das contas de que ele
+  // é titular (sem contas, fica "—").
+  const balances = !report.member || report.member.hasAccounts;
+  w.section(
+    "Histórico mensal",
+    report.member
+      ? "Valores dos gráficos, mês a mês; saldo das contas do membro no fim de cada mês"
+      : "Valores dos gráficos, mês a mês; patrimônio no fim de cada mês",
+    22 + 20 * 3,
+  );
   const cols: Column[] = [
     { label: "Mês", width: 155 },
     { label: "Receitas", width: 90, align: "right" },
     { label: "Despesas", width: 90, align: "right" },
     { label: "Resultado", width: 90, align: "right" },
-    { label: "Patrimônio", width: CONTENT_W - 155 - 270, align: "right" },
+    { label: report.member ? "Saldo das contas" : "Patrimônio", width: CONTENT_W - 155 - 270, align: "right" },
   ];
   const rowH = 20;
-  const netWorth = new Map(report.netWorth.map((n) => [n.month, n.value]));
+  const netWorth = new Map(balances ? report.netWorth.map((n) => [n.month, n.value]) : []);
   w.ensure(22 + rowH * 2);
   tableHeader(w, cols);
 
@@ -477,7 +486,7 @@ function drawHistory(w: Writer, report: ReportData) {
   doc.rect(M, w.y, CONTENT_W, rowH + 2).fill(C.surface2);
   doc.moveTo(M, w.y).lineTo(M + CONTENT_W, w.y).lineWidth(0.75).stroke(C.borderStrong);
   const { income, expense, net } = report.totals;
-  const last = report.netWorth[report.netWorth.length - 1]?.value;
+  const last = balances ? report.netWorth[report.netWorth.length - 1]?.value : undefined;
   w.y += 1;
   drawRow(
     [

@@ -16,12 +16,17 @@ import { CardActions } from "@/components/cards/card-actions";
 import { CardDialog, PayInvoiceDialog } from "@/components/cards/card-forms";
 import { InvoiceStatusBadge } from "@/components/cards/invoice-status";
 import { LockedBadge, UpgradeButton, UpgradeNotice } from "@/components/billing/plan-limits";
+import { resolveMemberView } from "@/lib/member-view";
+import { MemberViewSelect } from "@/components/family/member-view-select";
 
 export const metadata: Metadata = { title: "Cartões" };
 
-export default async function CardsPage() {
+export default async function CardsPage({ searchParams }: PageProps<"/cartoes">) {
   const ctx = await getContext();
-  const [cards, options, limits] = await Promise.all([getCardsSummary(ctx.spaceId), getFormOptions(ctx), getPlanLimits()]);
+  const view = resolveMemberView(ctx, (await searchParams).membro);
+  const [allCards, options, limits] = await Promise.all([getCardsSummary(ctx.spaceId), getFormOptions(ctx), getPlanLimits()]);
+  // Visão de um membro: só os cartões de que ele é titular.
+  const cards = view.memberId ? allCards.filter((c) => c.holderId === view.memberId) : allCards;
   const notice = limitNotice(limits, "cards", ctx.usableSpaceIds.length > 1);
   const accounts = options.accounts.map((a) => ({ id: a.id, name: a.name }));
   const members = options.members.map((m) => ({ id: m.id, name: m.name }));
@@ -49,8 +54,17 @@ export default async function CardsPage() {
     <>
       <PageHeader
         title="Cartões de crédito"
-        description="Faturas, limites e vencimentos sob controle."
-        actions={newCard}
+        description={
+          view.member
+            ? `Só os cartões de que ${view.member.id === ctx.user.id ? "você é" : `${view.member.name} é`} titular.`
+            : "Faturas, limites e vencimentos sob controle."
+        }
+        actions={
+          <>
+            {view.options ? <MemberViewSelect options={view.options} value={view.memberId} /> : null}
+            {newCard}
+          </>
+        }
       />
 
       {notice ? <UpgradeNotice className="mb-6">{notice}</UpgradeNotice> : null}
@@ -59,8 +73,12 @@ export default async function CardsPage() {
         <Card>
           <EmptyState
             icon={<CreditCard />}
-            title="Nenhum cartão cadastrado"
-            description="Adicione seus cartões para acompanhar faturas, parcelas e o limite disponível."
+            title={view.member ? "Nenhum cartão neste filtro" : "Nenhum cartão cadastrado"}
+            description={
+              view.member
+                ? `Nenhum cartão tem ${view.member.id === ctx.user.id ? "você" : view.member.name.split(" ")[0]} como titular. Para mudar, edite o cartão e escolha o titular.`
+                : "Adicione seus cartões para acompanhar faturas, parcelas e o limite disponível."
+            }
             action={newCard}
           />
         </Card>

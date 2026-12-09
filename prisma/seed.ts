@@ -103,15 +103,16 @@ async function main() {
   const cat = (name: string) => cats.find((c) => c.name === name)!.id;
 
   /* ---------------- Contas ---------------- */
-  const acc = async (name: string, type: "CHECKING" | "SAVINGS" | "INVESTMENT" | "WALLET", institution: string | null, initial: number, color: string) =>
+  // ownerId: titular da conta (sem titular = da família toda).
+  const acc = async (name: string, type: "CHECKING" | "SAVINGS" | "INVESTMENT" | "WALLET", institution: string | null, initial: number, color: string, ownerId: string | null = null) =>
     db.account.create({
-      data: { spaceId, name, type, institution, initialBalanceCents: initial * 100, color, createdById: ana.id, createdAt: dateFromISO(`${months[0]}-01`) },
+      data: { spaceId, name, type, institution, initialBalanceCents: initial * 100, color, ownerId, createdById: ana.id, createdAt: dateFromISO(`${months[0]}-01`) },
     });
   const conjunta = await acc("Conta conjunta", "CHECKING", "Itaú", 4200, "#f47230");
-  const nubankConta = await acc("Conta Ana", "CHECKING", "Nubank", 1500, "#6a4ce2");
+  const nubankConta = await acc("Conta Ana", "CHECKING", "Nubank", 1500, "#6a4ce2", ana.id);
   const poupanca = await acc("Poupança", "SAVINGS", "Caixa", 12000, "#257de0");
   const invest = await acc("Investimentos", "INVESTMENT", "XP", 45000, "#0d9488");
-  await acc("Carteira", "WALLET", null, 300, "#008a17");
+  await acc("Carteira", "WALLET", null, 300, "#008a17", carlos.id);
 
   /* ---------------- Cartões ---------------- */
   const roxinho = await db.creditCard.create({
@@ -279,6 +280,7 @@ async function main() {
     deadline: string | null,
     color: string,
     contributions: [number, string, string, string?][],
+    ownerId: string | null = null,
   ) =>
     db.goal.create({
       data: {
@@ -288,6 +290,7 @@ async function main() {
         targetCents: target * 100,
         deadline: deadline ? dateFromISO(deadline) : null,
         color,
+        ownerId,
         createdById: ana.id,
         contributions: {
           create: contributions.map(([v, date, userId, note]) => ({ amountCents: v * 100, date: dateFromISO(date), userId, note: note ?? null })),
@@ -308,12 +311,12 @@ async function main() {
     [15000, dayOf(months[0], 5), carlos.id, "Venda do carro antigo"],
     [1000, dayOf(months[3], 5), carlos.id],
     [1000, dayOf(months[4], 5), carlos.id],
-  ]);
+  ], carlos.id);
   await goal("Bicicleta da Júlia", "PURCHASE", 1800, null, "#f47230", [
     [600, dayOf(months[1], 20), julia.id, "Mesada guardada"],
     [700, dayOf(months[3], 20), julia.id],
     [500, dayOf(months[5], 1), ana.id, "Presente"],
-  ]);
+  ], julia.id);
 
   /* ---------------- Espaço pessoal da Ana (exemplo de conta individual) ---------------- */
   const anaPersonal = await db.space.findFirstOrThrow({ where: { type: "PERSONAL", memberships: { some: { userId: ana.id } } } });

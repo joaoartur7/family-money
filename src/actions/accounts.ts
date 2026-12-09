@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { db } from "@/lib/db";
 import { canModify, getContext } from "@/lib/auth";
+import { validOwner } from "@/lib/member-view";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { MAX_CENTS, parseMoneyToCents } from "@/lib/money";
 import { atLimit, getPlanLimits, limitReachedMessage, lockedReason } from "@/lib/limits";
@@ -22,6 +23,7 @@ const AccountSchema = z.object({
     return cents;
   }),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#0d9488"),
+  ownerId: z.string().optional(),
 });
 
 export async function saveAccountAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
@@ -33,6 +35,7 @@ export async function saveAccountAction(_prev: ActionResult, formData: FormData)
     type: formData.get("type"),
     initialBalance: formData.get("initialBalance") ?? "",
     color: formData.get("color") || undefined,
+    ownerId: (formData.get("ownerId") as string) || undefined,
   });
   if (!parsed.success) return fail("Revise os campos destacados.", zodFieldErrors(parsed.error.issues));
   const d = parsed.data;
@@ -42,6 +45,8 @@ export async function saveAccountAction(_prev: ActionResult, formData: FormData)
     type: d.type,
     initialBalanceCents: d.initialBalance,
     color: d.color,
+    // Titular só existe na família e precisa ser membro dela; vazio = da família.
+    ownerId: ctx.isFamily ? validOwner(ctx, d.ownerId) : null,
   };
 
   if (id) {

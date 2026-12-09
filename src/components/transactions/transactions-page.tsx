@@ -18,6 +18,8 @@ import { TransactionList } from "@/components/transactions/transaction-list";
 import { FilterBar } from "@/components/transactions/filter-bar";
 import { FixedExpenses } from "@/components/fixed/fixed-expenses";
 import { getFixedExpenses } from "@/lib/fixed-expenses";
+import { resolveMemberView } from "@/lib/member-view";
+import { MemberViewSelect } from "@/components/family/member-view-select";
 
 type SP = Record<string, string | string[] | undefined>;
 const str = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
@@ -28,10 +30,12 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
   const month = parseMonthParam(sp.mes);
   const isExpense = type === "EXPENSE";
   const status = str(sp.status);
+  // Na família: família toda ou um membro (o host escolhe qualquer um; os demais, só a si mesmos).
+  const view = resolveMemberView(ctx, sp.membro);
+  const byMember = view.memberId ? { memberId: view.memberId } : {};
 
   const filters = {
     categoryId: str(sp.categoria),
-    memberId: str(sp.membro),
     source: str(sp.origem),
     q: str(sp.q)?.slice(0, 60),
     status: status === "paid" || status === "pending" ? status : undefined,
@@ -40,11 +44,11 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
   const limits = await getPlanLimits();
   const [options, rows, totals, prevTotals, breakdown, fixed] = await Promise.all([
     getFormOptions(ctx),
-    listTransactions(ctx.spaceId, { type, month, ...filters }),
-    getMonthTotals(ctx.spaceId, month),
-    getMonthTotals(ctx.spaceId, addMonths(month, -1)),
-    getCategoryBreakdown(ctx.spaceId, monthRange(month), type),
-    getFixedExpenses(ctx, month, limits, type),
+    listTransactions(ctx.spaceId, { type, month, ...filters, memberId: view.memberId ?? undefined }),
+    getMonthTotals(ctx.spaceId, month, byMember),
+    getMonthTotals(ctx.spaceId, addMonths(month, -1), byMember),
+    getCategoryBreakdown(ctx.spaceId, monthRange(month), type, byMember),
+    getFixedExpenses(ctx, month, limits, type, view.memberId),
   ]);
 
   const total = isExpense ? totals.expense : totals.income;
@@ -72,12 +76,15 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
       <PageHeader
         title={isExpense ? "Despesas" : "Receitas"}
         description={
-          isExpense
-            ? "Registre e categorize os gastos para saber para onde o dinheiro vai."
-            : "Salários, rendimentos e todas as outras entradas."
+          view.member
+            ? `Só os lançamentos em que ${view.member.id === ctx.user.id ? "você é" : `${view.member.name} é`} o responsável.`
+            : isExpense
+              ? "Registre e categorize os gastos para saber para onde o dinheiro vai."
+              : "Salários, rendimentos e todas as outras entradas."
         }
         actions={
           <>
+            {view.options ? <MemberViewSelect options={view.options} value={view.memberId} /> : null}
             <MonthSwitcher month={month} />
             <TransactionDialog type={type} options={options} trigger={newButton} />
           </>
@@ -122,9 +129,6 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
                 ],
               },
               { name: "origem", label: isExpense ? "Conta/cartão" : "Conta", options: sourceOptions },
-              ...(ctx.isFamily
-                ? [{ name: "membro", label: "Membro", options: options.members.map((m) => ({ value: m.id, label: m.name })) }]
-                : []),
               {
                 name: "status",
                 label: "Status",
@@ -144,11 +148,15 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
             </div>
           ) : null}
           {items.length > 0 ? (
-            <TransactionList items={items} options={options} showMember={ctx.isFamily} />
+            <TransactionList items={items} options={options} showMember={ctx.isFamily && !view.memberId} />
           ) : (
             <EmptyState
               icon={<ReceiptText />}
-              title={filtered ? "Nada encontrado" : `Nenhuma ${noun} em ${monthLabel(month)}`}
+              title={
+                filtered
+                  ? "Nada encontrado"
+                  : `Nenhuma ${noun}${view.member ? ` de ${view.member.id === ctx.user.id ? "você" : view.member.name.split(" ")[0]}` : ""} em ${monthLabel(month)}`
+              }
               description={
                 filtered
                   ? "Tente ajustar ou limpar os filtros."

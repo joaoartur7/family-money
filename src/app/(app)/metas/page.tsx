@@ -14,12 +14,20 @@ import { StatCard } from "@/components/ui/stat-card";
 import { CategoryIcon } from "@/components/category-icon";
 import { ContributionDialog, GoalActions, GoalDialog } from "@/components/goals/goal-forms";
 import { LockedBadge, UpgradeButton, UpgradeNotice } from "@/components/billing/plan-limits";
+import { ownerOptions, resolveMemberView } from "@/lib/member-view";
+import { MemberViewSelect } from "@/components/family/member-view-select";
 
 export const metadata: Metadata = { title: "Metas" };
 
-export default async function GoalsPage() {
+export default async function GoalsPage({ searchParams }: PageProps<"/metas">) {
   const ctx = await getContext();
-  const [goals, limits] = await Promise.all([getGoals(ctx.spaceId), getPlanLimits()]);
+  const view = resolveMemberView(ctx, (await searchParams).membro);
+  const [allGoals, limits] = await Promise.all([getGoals(ctx.spaceId), getPlanLimits()]);
+  // Visão de um membro: só as metas de que ele é o responsável.
+  const goals = view.memberId ? allGoals.filter((g) => g.ownerId === view.memberId) : allGoals;
+  // Nova meta na família: da família, ou do membro que está sendo visto.
+  const owners = ownerOptions(ctx, view.memberId);
+  const ownerName = new Map(ctx.members.map((m) => [m.id, m.name.split(" ")[0]]));
   const notice = limitNotice(limits, "goals", ctx.usableSpaceIds.length > 1);
   const today = todayISO();
 
@@ -31,6 +39,7 @@ export default async function GoalsPage() {
     <UpgradeButton label="Nova meta" />
   ) : (
     <GoalDialog
+      owners={owners}
       trigger={
         <Button>
           <Plus />
@@ -44,8 +53,17 @@ export default async function GoalsPage() {
     <>
       <PageHeader
         title="Metas financeiras"
-        description="Reserva de emergência, viagens e compras planejadas — acompanhe cada passo."
-        actions={newGoal}
+        description={
+          view.member
+            ? `Só as metas de que ${view.member.id === ctx.user.id ? "você é" : `${view.member.name} é`} responsável.`
+            : "Reserva de emergência, viagens e compras planejadas — acompanhe cada passo."
+        }
+        actions={
+          <>
+            {view.options ? <MemberViewSelect options={view.options} value={view.memberId} /> : null}
+            {newGoal}
+          </>
+        }
       />
 
       {notice ? <UpgradeNotice className="mb-6">{notice}</UpgradeNotice> : null}
@@ -60,8 +78,12 @@ export default async function GoalsPage() {
         <Card className="mt-6">
           <EmptyState
             icon={<Flag />}
-            title="Nenhuma meta ainda"
-            description="Crie metas para reservas, viagens ou compras e acompanhe quanto falta para chegar lá."
+            title={view.member ? "Nenhuma meta neste filtro" : "Nenhuma meta ainda"}
+            description={
+              view.member
+                ? `Nenhuma meta tem ${view.member.id === ctx.user.id ? "você" : view.member.name.split(" ")[0]} como responsável. Para mudar, edite a meta e escolha o responsável.`
+                : "Crie metas para reservas, viagens ou compras e acompanhe quanto falta para chegar lá."
+            }
             action={newGoal}
           />
         </Card>
@@ -88,6 +110,7 @@ export default async function GoalsPage() {
                     <p className="text-[12px] text-muted">
                       {GOAL_TYPE_LABEL[g.type]}
                       {g.deadline ? ` · até ${monthShortLabel(monthOf(g.deadline))}` : " · sem prazo"}
+                      {ctx.isFamily && !view.memberId ? ` · ${g.ownerId ? (ownerName.get(g.ownerId) ?? "Ex-membro") : "Da família"}` : ""}
                     </p>
                   </div>
                   <GoalActions
@@ -100,7 +123,9 @@ export default async function GoalsPage() {
                       targetCents: g.targetCents,
                       deadline: g.deadline ? toISODate(g.deadline) : null,
                       color: g.color,
+                      ownerId: g.ownerId,
                     }}
+                    owners={owners}
                     contributions={g.contributions.map((c) => ({
                       id: c.id,
                       amountCents: c.amountCents,

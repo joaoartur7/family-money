@@ -180,12 +180,12 @@ export async function getMonthTotals(spaceId: string, month: string, extra: Pris
   return out;
 }
 
-export async function getMonthlySeries(spaceId: string, months: string[]) {
+export async function getMonthlySeries(spaceId: string, months: string[], extra: Prisma.TransactionWhereInput = {}) {
   if (months.length === 0) return [];
   const start = monthRange(months[0]).start;
   const end = monthRange(months[months.length - 1]).end;
   const txs = await db.transaction.findMany({
-    where: { spaceId, date: { gte: start, lt: end }, type: { in: ["INCOME", "EXPENSE"] } },
+    where: { spaceId, date: { gte: start, lt: end }, type: { in: ["INCOME", "EXPENSE"] }, ...extra },
     select: { type: true, amountCents: true, date: true },
   });
   const map = new Map(months.map((m) => [m, { month: m, income: 0, expense: 0 }]));
@@ -222,6 +222,55 @@ export async function getNetWorthSeries(spaceId: string, months: string[]) {
   return series.map((s) => {
     running += s.income - s.expense;
     return { month: s.month, value: running };
+  });
+}
+
+/**
+ * Saldo somado de algumas contas no fim de cada mês (ex.: as contas de que um
+ * membro é titular): saldos iniciais + receitas − despesas − transferências
+ * enviadas + recebidas − pagamentos de fatura, só o que foi pago/recebido.
+ */
+export async function getAccountsBalanceSeries(spaceId: string, accountIds: string[], months: string[]) {
+  if (months.length === 0) return [];
+  if (accountIds.length === 0) return months.map((month) => ({ month, value: 0 }));
+  const end = monthRange(months[months.length - 1]).end;
+  const ids = new Set(accountIds);
+  const [initial, txs, payments] = await Promise.all([
+    db.account.aggregate({ where: { spaceId, id: { in: accountIds } }, _sum: { initialBalanceCents: true } }),
+    db.transaction.findMany({
+      where: {
+        spaceId,
+        paid: true,
+        date: { lt: end },
+        OR: [{ accountId: { in: accountIds } }, { toAccountId: { in: accountIds } }],
+      },
+      select: { type: true, amountCents: true, date: true, accountId: true, toAccountId: true },
+    }),
+    db.invoicePayment.findMany({
+      where: { spaceId, accountId: { in: accountIds }, date: { lt: end } },
+      select: { amountCents: true, date: true },
+    }),
+  ]);
+
+  const firstMonth = months[0];
+  const byMonth = new Map(months.map((m) => [m, 0]));
+  let running = initial._sum.initialBalanceCents ?? 0;
+  const add = (date: Date, v: number) => {
+    const m = monthOf(date);
+    if (m < firstMonth) running += v;
+    else if (byMonth.has(m)) byMonth.set(m, byMonth.get(m)! + v);
+  };
+  for (const t of txs) {
+    const fromMine = t.accountId != null && ids.has(t.accountId);
+    const toMine = t.toAccountId != null && ids.has(t.toAccountId);
+    if (t.type === "INCOME" && fromMine) add(t.date, t.amountCents);
+    else if (t.type === "EXPENSE" && fromMine) add(t.date, -t.amountCents);
+    else if (t.type === "TRANSFER") add(t.date, (toMine ? t.amountCents : 0) - (fromMine ? t.amountCents : 0));
+  }
+  for (const p of payments) add(p.date, -p.amountCents);
+  return months.map((month) => {
+    running += byMonth.get(month) ?? 0;
+    return { month, value: running };
   });
 }
 
@@ -322,6 +371,8 @@ export async function listTransactions(
     categoryId?: string;
     memberId?: string;
     source?: string; // "acc:<id>" | "card:<id>"
+    /** Só lançamentos que saem ou entram nestas contas (ex.: transferências de um membro). */
+    accountIds?: string[];
     q?: string;
     status?: "paid" | "pending";
     /** Apenas lançamentos até esta data ("YYYY-MM-DD"), ex.: para ignorar parcelas futuras. */
@@ -341,6 +392,7 @@ export async function listTransactions(
   if (opts.memberId) where.memberId = opts.memberId;
   if (opts.source?.startsWith("acc:")) where.accountId = opts.source.slice(4);
   if (opts.source?.startsWith("card:")) where.cardId = opts.source.slice(5);
+  if (opts.accountIds) where.OR = [{ accountId: { in: opts.accountIds } }, { toAccountId: { in: opts.accountIds } }];
   if (opts.q) where.description = { contains: opts.q, mode: "insensitive" };
   if (opts.status === "paid") where.paid = true;
   if (opts.status === "pending") where.paid = false;

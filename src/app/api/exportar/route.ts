@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server";
 import { getContext, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { currentMonth, isValidMonth, monthRange, toISODate } from "@/lib/dates";
+import { MEMBER_PARAM, resolveMemberView } from "@/lib/member-view";
+import { fileSlug } from "@/lib/utils";
 
 function csvCell(value: string | number | null | undefined) {
   const s = value == null ? "" : String(value);
@@ -12,7 +14,11 @@ function csvCell(value: string | number | null | undefined) {
 
 const TYPE_LABEL = { INCOME: "Receita", EXPENSE: "Despesa", TRANSFER: "Transferência" } as const;
 
-/** Exporta os lançamentos do período em CSV (separador ";", padrão brasileiro). */
+/**
+ * Exporta os lançamentos do período em CSV (separador ";", padrão brasileiro).
+ * Na família, ?membro=<id> exporta só os lançamentos daquele responsável
+ * (o anfitrião escolhe qualquer membro; os outros, só a si mesmos).
+ */
 export async function GET(request: NextRequest) {
   if (!(await getCurrentUser())) return new Response("Não autorizado", { status: 401 });
   const ctx = await getContext();
@@ -26,9 +32,14 @@ export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
   const from = isValidMonth(sp.get("de")) ? sp.get("de")! : currentMonth();
   const to = isValidMonth(sp.get("ate")) ? sp.get("ate")! : from;
+  const view = resolveMemberView(ctx, sp.get(MEMBER_PARAM));
 
   const rows = await db.transaction.findMany({
-    where: { spaceId: ctx.spaceId, date: { gte: monthRange(from).start, lt: monthRange(to).end } },
+    where: {
+      spaceId: ctx.spaceId,
+      date: { gte: monthRange(from).start, lt: monthRange(to).end },
+      ...(view.memberId ? { memberId: view.memberId } : {}),
+    },
     include: { category: true, account: true, toAccount: true, card: true, member: { select: { name: true } } },
     orderBy: { date: "asc" },
   });
@@ -55,7 +66,7 @@ export async function GET(request: NextRequest) {
   return new Response(body, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="prospera-system_${from}_${to}.csv"`,
+      "Content-Disposition": `attachment; filename="prospera-system${view.member ? `_${fileSlug(view.member.name.split(" ")[0])}` : ""}_${from}_${to}.csv"`,
     },
   });
 }

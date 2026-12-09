@@ -71,11 +71,13 @@ export async function getFixedExpenses(
   month: string,
   limits: PlanLimits,
   type: "INCOME" | "EXPENSE" = "EXPENSE",
+  /** Filtro por membro na família (null = família toda). */
+  memberId: string | null = null,
 ) {
   const today = todayISO();
   const current = today.slice(0, 7);
   const recs = await db.recurrence.findMany({
-    where: { spaceId: ctx.spaceId, active: true, type },
+    where: { spaceId: ctx.spaceId, active: true, type, ...(memberId ? { memberId } : {}) },
     include: {
       category: { select: { name: true, icon: true, color: true } },
       account: { select: { name: true } },
