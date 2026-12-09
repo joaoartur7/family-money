@@ -8,12 +8,14 @@ import {
   CreditCard,
   Landmark,
   LayoutDashboard,
+  MonitorSmartphone,
   PiggyBank,
   Sparkles,
   Target,
   Users,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { InstallAppButton } from "@/components/pwa/install-app";
 import { SiteFooter } from "@/components/site-footer";
 import { ButtonLink } from "@/components/ui/button";
 import { billingEnabled } from "@/lib/billing/config";
@@ -188,6 +190,13 @@ export default function LandingPage() {
             <ButtonLink href="/entrar" size="lg" variant="outline">
               Já tenho conta
             </ButtonLink>
+          </div>
+          <div className="mt-5 flex flex-col items-center gap-3">
+            <p className="flex items-center justify-center gap-1.5 text-[13px] text-muted">
+              <MonitorSmartphone className="size-4 shrink-0" />
+              Use no navegador ou instale como app no computador e no celular.
+            </p>
+            <InstallAppButton variant="ghost" size="sm" />
           </div>
           <Preview />
         </section>

@@ -8,6 +8,19 @@ const nextConfig: NextConfig = {
   env: {
     APP_TIMEZONE: process.env.APP_TIMEZONE || "America/Sao_Paulo",
   },
+  // Service worker sempre atualizado (sem cache) e restrito ao próprio site.
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

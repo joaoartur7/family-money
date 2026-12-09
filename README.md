@@ -28,6 +28,7 @@
 | **Família** | Espaço compartilhado com um **host** e **membros**, convite por código ou link, troca de host, remoção de membros e gastos por pessoa. |
 | **Relatórios** | Receitas x despesas, evolução do patrimônio, despesas por categoria, receitas por origem, gastos por membro, histórico mensal em tabela, maiores despesas e exportação em CSV. |
 | **Visual** | Interface moderna e minimalista, tema claro/escuro/sistema e layout responsivo (celular, tablet e desktop). |
+| **App instalável** | Pode ser instalado no computador (Chrome ou Edge, no Windows, Mac e Linux) e no celular (Android e iPhone), com janela própria, ícone e atalhos. Sem internet, mostra um aviso e volta sozinho quando a conexão retorna. |
 
 <p align="center">
   <img src="docs/cartoes.webp" alt="Cartões de crédito" width="440" />
@@ -181,6 +182,17 @@ Código de convite da família: `SOUZ-AFAM`. Rodar o seed de novo recria apenas 
 - **Parcelamentos** dividem o valor em N parcelas inteiras (os centavos que sobram vão para a 1ª), uma por fatura. Cada parcela pode ser editada separadamente, e dá para excluir uma parcela ou a compra inteira.
 - **Limite usado** do cartão = todas as compras ainda não pagas, incluindo as parcelas futuras.
 - O mês e a data de hoje seguem o fuso `America/Sao_Paulo`. Para mudar, defina `APP_TIMEZONE` nas variáveis de ambiente.
+
+## Instalar como app
+
+O Prospéra System é um app instalável (PWA). Não há arquivo para baixar: o app se instala pelo navegador e se atualiza sozinho a cada deploy.
+
+- **Computador (Chrome ou Edge):** clique em **Instalar o app**, na barra lateral ou em **Configurações**, ou no ícone de instalar na barra de endereço. O app aparece no menu Iniciar, na área de trabalho, no Dock ou no Launchpad.
+- **Mac com Safari:** menu **Arquivo → Adicionar ao Dock**.
+- **Android:** no Chrome, menu ⋮ → **Instalar app**.
+- **iPhone e iPad:** no Safari, **Compartilhar → Adicionar à Tela de Início**.
+
+Os arquivos ficam em `src/app/manifest.ts` (nome, ícones e atalhos), `public/icons/` e `src/app/apple-icon.png` (ícones), `public/sw.js` (service worker) e `public/offline.html` (página sem internet). O service worker não guarda dados financeiros no aparelho.
 
 ## Estrutura
 

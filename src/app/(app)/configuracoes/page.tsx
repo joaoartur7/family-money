@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, PageHeader } from "@/components/ui/misc";
 import { CategoryIcon } from "@/components/category-icon";
 import { ThemeToggle } from "@/components/app/theme-toggle";
+import { InstallAppPanel } from "@/components/pwa/install-app";
 import Link from "next/link";
 import { CategoryActions, CategoryDialog, DeleteAccountDialog, PasswordForm, ProfileForm } from "@/components/settings/settings-forms";
 
@@ -47,6 +48,12 @@ export default async function SettingsPage() {
             <CardHeader title="Aparência" description="Tema claro, escuro ou igual ao do sistema" />
             <CardBody>
               <ThemeToggle showLabels className="w-full max-w-sm" />
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="App no computador e no celular" description="Windows, Mac, Linux, Android e iPhone" />
+            <CardBody>
+              <InstallAppPanel />
             </CardBody>
           </Card>
           <Card>

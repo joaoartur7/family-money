@@ -28,6 +28,7 @@ import {
 import { Logo } from "@/components/logo";
 import { Avatar } from "@/components/ui/misc";
 import { ThemeToggle } from "@/components/app/theme-toggle";
+import { InstallAppButton } from "@/components/pwa/install-app";
 import { switchSpaceAction } from "@/actions/space";
 import { logoutAction } from "@/actions/auth";
 import { cn } from "@/lib/utils";
@@ -219,6 +220,7 @@ function SidebarContent({ user, spaces, activeSpaceId, billing, onNavigate }: Pr
       </nav>
 
       <div className="space-y-3">
+        <InstallAppButton className="w-full" />
         <ThemeToggle className="w-full" />
         <div className="flex items-center gap-1 rounded-xl border border-border bg-surface p-2">
           <Link

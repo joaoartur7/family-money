@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
+import { ServiceWorkerSetup } from "@/components/pwa/install-app";
+import { INSTALL_SCRIPT } from "@/lib/pwa";
 
 export const metadata: Metadata = {
   title: {
@@ -10,6 +12,8 @@ export const metadata: Metadata = {
   },
   description: "Controle financeiro pessoal e familiar: contas, cartões, orçamento, metas e relatórios.",
   applicationName: "Prospéra System",
+  // iPhone/iPad: ao adicionar à Tela de Início, abre como app (sem a barra do Safari).
+  appleWebApp: { capable: true, title: "Prospéra", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
@@ -32,8 +36,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_SCRIPT }} />
       </head>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        {children}
+        <ServiceWorkerSetup />
+      </body>
     </html>
   );
 }
