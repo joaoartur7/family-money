@@ -4,7 +4,7 @@ import { ContactLine, LegalDocument } from "@/components/legal/legal-document";
 
 export const metadata: Metadata = {
   title: "Política de cookies",
-  description: "Quais cookies o Family Money usa e por quê.",
+  description: "Quais cookies o Prospéra System usa e por quê.",
 };
 
 const COOKIES = [
@@ -26,7 +26,7 @@ export default function CookiesPage() {
       title="Política de cookies"
       summary={
         <>
-          <strong>Resumo:</strong> o Family Money usa apenas dois cookies, os dois essenciais para o login funcionar. Não
+          <strong>Resumo:</strong> o Prospéra System usa apenas dois cookies, os dois essenciais para o login funcionar. Não
           usamos cookies de publicidade, de estatísticas ou de redes sociais, nem cookies de outras empresas.
         </>
       }
@@ -38,7 +38,7 @@ export default function CookiesPage() {
       </p>
 
       <h2>2. Cookies que usamos</h2>
-      <p>Todos são cookies próprios (do Family Money) e estritamente necessários:</p>
+      <p>Todos são cookies próprios (do Prospéra System) e estritamente necessários:</p>
       <div className="space-y-3">
         {COOKIES.map((c) => (
           <div key={c.name} className="rounded-2xl border border-border bg-surface p-4">
@@ -51,7 +51,7 @@ export default function CookiesPage() {
         ))}
       </div>
       <p>
-        Os dois cookies só podem ser lidos pelo servidor do Family Money (não ficam acessíveis ao JavaScript da página) e
+        Os dois cookies só podem ser lidos pelo servidor do Prospéra System (não ficam acessíveis ao JavaScript da página) e
         só trafegam por conexões seguras (HTTPS).
       </p>
 
@@ -70,12 +70,12 @@ export default function CookiesPage() {
       </ul>
       <p>
         <strong>Pagamentos:</strong> quando você assina o Premium, o pagamento acontece numa página da Stripe
-        (checkout.stripe.com), fora do Family Money. Essa página usa os próprios cookies da Stripe, inclusive para
+        (checkout.stripe.com), fora do Prospéra System. Essa página usa os próprios cookies da Stripe, inclusive para
         prevenção de fraudes, conforme a{" "}
         <a href="https://stripe.com/br/legal/cookies-policy" target="_blank" rel="noreferrer">
           política de cookies da Stripe
         </a>
-        . As páginas do Family Money não carregam scripts da Stripe.
+        . As páginas do Prospéra System não carregam scripts da Stripe.
       </p>
 
       <h2>5. Por que não pedimos consentimento</h2>
@@ -88,7 +88,7 @@ export default function CookiesPage() {
       <h2>6. Como gerenciar</h2>
       <p>
         Ao tocar em <strong>Sair</strong>, os dois cookies são apagados. Você também pode apagá-los ou bloqueá-los nas
-        configurações do seu navegador, mas, se bloqueá-los, não será possível fazer login no Family Money.
+        configurações do seu navegador, mas, se bloqueá-los, não será possível fazer login no Prospéra System.
       </p>
 
       <h2>7. Mais informações</h2>

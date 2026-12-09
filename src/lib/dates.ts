@@ -1,5 +1,5 @@
 /**
- * Datas no Family Money.
+ * Datas no Prospéra System.
  *
  * - Datas de lançamentos são guardadas ao meio-dia UTC ("YYYY-MM-DDT12:00:00Z"),
  *   o que evita que o dia "mude" ao exibir em fusos diferentes.

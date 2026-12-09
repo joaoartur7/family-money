@@ -50,7 +50,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
             ))}
           </ul>
         </div>
-        <p className="relative mt-12 text-[12px] text-white/40">© {new Date().getFullYear()} Family Money</p>
+        <p className="relative mt-12 text-[12px] text-white/40">© {new Date().getFullYear()} Prospéra System</p>
       </aside>
       <main className="flex flex-col px-6 py-10 sm:px-10">
         <div className="lg:hidden">

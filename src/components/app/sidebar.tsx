@@ -282,7 +282,7 @@ export function AppSidebar(props: Props) {
 
       {/* Mobile: barra superior + gaveta */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-bg/85 px-4 backdrop-blur lg:hidden">
-        <Link href="/dashboard" aria-label="Family Money">
+        <Link href="/dashboard" aria-label="Prospéra System">
           <Logo markClassName="size-8" />
         </Link>
         <div className="flex items-center gap-2">

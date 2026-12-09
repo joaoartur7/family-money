@@ -3,7 +3,7 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* ------------------------------------------------------------------ */
-/* Tokens de design — Family Money                                      */
+/* Tokens de design — Prospéra System                                      */
 /* ------------------------------------------------------------------ */
 :root {
   color-scheme: light;

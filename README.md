@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="public/logo-mark.svg" width="72" height="72" alt="Family Money" />
+  <img src="public/logo-mark.svg" width="72" height="72" alt="Prospéra System" />
 </p>
 
-<h1 align="center">Family Money</h1>
+<h1 align="center">Prospéra System</h1>
 
 <p align="center">
   Uma plataforma financeira completa, com contas individuais e familiares.
 </p>
 
 <p align="center">
-  <img src="docs/dashboard.webp" alt="Dashboard do Family Money" width="900" />
+  <img src="docs/dashboard.webp" alt="Dashboard do Prospéra System" width="900" />
 </p>
 
 ---
@@ -68,7 +68,7 @@ Para convidar alguém, o host compartilha o código (ex.: `SOUZ-AFAM`) ou o link
 
 ## Publicar na internet (Vercel + Neon)
 
-É o jeito recomendado de usar o Family Money: cada membro da família acessa pelo próprio celular, de qualquer lugar. Os dois serviços têm plano gratuito e tudo pode ser feito pelo navegador, inclusive no celular.
+É o jeito recomendado de usar o Prospéra System: cada membro da família acessa pelo próprio celular, de qualquer lugar. Os dois serviços têm plano gratuito e tudo pode ser feito pelo navegador, inclusive no celular.
 
 1. Crie uma conta na [Vercel](https://vercel.com) entrando com o GitHub e importe este repositório (**Add New → Project**).
 2. Antes de publicar, em **Environment Variables**, adicione `SESSION_SECRET` com um texto aleatório de pelo menos 32 caracteres (um gerador de senhas serve).
@@ -80,7 +80,7 @@ Em produção, **não** rode o seed: ele cria as contas de demonstração, com s
 
 ## Vender o Premium (Stripe)
 
-O Family Money já vem pronto para cobrar uma assinatura **Premium por pessoa**, que inclui criar a família e convidar membros (que não pagam nada):
+O Prospéra System já vem pronto para cobrar uma assinatura **Premium por pessoa**, que inclui criar a família e convidar membros (que não pagam nada):
 
 | | Grátis | Premium |
 |---|---|---|
@@ -131,7 +131,7 @@ Para **vender de verdade**, conclua a ativação da conta na Stripe, repita os p
 Pré-requisitos: **Node.js 20.19+** (recomendado o 22 LTS) e um **PostgreSQL**. O jeito mais simples de ter o banco é com Docker:
 
 ```bash
-docker run -d --name family-money-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17
+docker run -d --name prospera-system-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17
 ```
 
 Também dá para usar um banco gratuito do Neon: basta colocar a URL dele no `DATABASE_URL` do `.env`.
@@ -151,9 +151,9 @@ O seed cria a **Família Souza** com 6 meses de histórico, relativo à data em 
 
 | Pessoa | E-mail | Papel |
 | --- | --- | --- |
-| Ana Souza | `ana@familymoney.app` | host da família |
-| Carlos Souza | `carlos@familymoney.app` | membro |
-| Júlia Souza | `julia@familymoney.app` | membro |
+| Ana Souza | `ana@prosperasystem.app` | host da família |
+| Carlos Souza | `carlos@prosperasystem.app` | membro |
+| Júlia Souza | `julia@prosperasystem.app` | membro |
 
 Código de convite da família: `SOUZ-AFAM`. Rodar o seed de novo recria apenas os dados de demonstração.
 

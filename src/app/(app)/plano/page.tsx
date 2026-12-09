@@ -234,7 +234,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plano">) {
   if (!billingEnabled()) {
     return (
       <>
-        <PageHeader title="Plano" description="Assinaturas do Family Money" />
+        <PageHeader title="Plano" description="Assinaturas do Prospéra System" />
         <Card className="p-6">
           <p className="text-sm text-muted">
             A cobrança ainda não foi configurada neste site, então todos os recursos estão liberados para todo mundo.

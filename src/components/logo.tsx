@@ -2,10 +2,10 @@ import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Marca do Family Money: um telhado (a família, o lar) sobre três barras
+ * Marca do Prospéra System: um telhado (a família, o lar) sobre três barras
  * crescentes (o dinheiro que cresce) — também lidas como três membros.
  */
-export function LogoMark({ className, title = "Family Money" }: { className?: string; title?: string }) {
+export function LogoMark({ className, title = "Prospéra System" }: { className?: string; title?: string }) {
   // id único por instância: com ids repetidos, o gradiente de uma marca oculta
   // (ex.: sidebar em display:none no celular) não seria pintado nas demais.
   const gradientId = `fm-mark-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -39,7 +39,7 @@ export function Logo({ className, markClassName }: { className?: string; markCla
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <LogoMark className={markClassName} />
       <span className="text-[17px] font-semibold tracking-tight text-fg">
-        Family<span className="text-primary">Money</span>
+        Prospéra<span className="text-primary">System</span>
       </span>
     </span>
   );

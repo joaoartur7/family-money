@@ -220,7 +220,7 @@ export async function cancelSubscriptionsForSpaces(spaceIds: string[]) {
   try {
     for (const plan of active) {
       await stripe().subscriptions.cancel(plan.stripeSubscriptionId!, {
-        cancellation_details: { comment: "Conta ou família excluída no Family Money" },
+        cancellation_details: { comment: "Conta ou família excluída no Prospéra System" },
       });
       await db.familyPlan.update({ where: { id: plan.id }, data: { status: "canceled" } });
     }

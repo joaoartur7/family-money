@@ -1,4 +1,4 @@
-// Family Money — modelo de dados
+// Prospéra System — modelo de dados
 // Valores monetários são guardados em centavos (Int) para evitar erros de arredondamento.
 
 generator client {

@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { INTERVAL_LABEL, type BillingInterval } from "@/lib/billing/plans";
+import { INTERVAL_LABEL, PREMIUM, type BillingInterval } from "@/lib/billing/plans";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -57,7 +57,7 @@ export function checkoutSessionParams(input: {
     allowed_payment_method_types: ["pix"],
     payment_method_options: { pix: { expires_after_seconds: 60 * 60 } },
     payment_intent_data: {
-      description: `Family Money Premium (${INTERVAL_LABEL[interval].noun}) · ${buyerName}`,
+      description: `${PREMIUM.name} (${INTERVAL_LABEL[interval].noun}) · ${buyerName}`,
       metadata,
     },
   };

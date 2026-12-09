@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { PREMIUM, type BillingInterval } from "@/lib/billing/plans";
+import { SITE } from "@/lib/site";
 
 let client: Stripe | null = null;
 
@@ -8,7 +9,8 @@ export function stripe() {
   if (!client) {
     const key = process.env.STRIPE_SECRET_KEY?.trim();
     if (!key) throw new Error("STRIPE_SECRET_KEY não configurada.");
-    client = new Stripe(key, { appInfo: { name: "Family Money" } });
+    // Só ASCII: o nome vai num cabeçalho HTTP.
+    client = new Stripe(key, { appInfo: { name: "Prospera System" } });
   }
   return client;
 }
@@ -22,17 +24,16 @@ function isStripeError(error: unknown, code: string) {
   return error instanceof Stripe.errors.StripeError && error.code === code;
 }
 
+const PRODUCT_DESCRIPTION = `Sem limites, com família e membros ilimitados no ${SITE.name}.`;
+const PORTAL_HEADLINE = `${PREMIUM.name}: gerencie a sua assinatura.`;
+
 async function ensureProduct() {
   try {
     await stripe().products.retrieve(PRODUCT_ID);
   } catch (error) {
     if (!isStripeError(error, "resource_missing")) throw error;
     try {
-      await stripe().products.create({
-        id: PRODUCT_ID,
-        name: PREMIUM.name,
-        description: "Sem limites, com família e membros ilimitados no Family Money.",
-      });
+      await stripe().products.create({ id: PRODUCT_ID, name: PREMIUM.name, description: PRODUCT_DESCRIPTION });
     } catch (createError) {
       // Outra requisição criou ao mesmo tempo.
       if (!isStripeError(createError, "resource_already_exists")) throw createError;
@@ -46,7 +47,28 @@ async function ensureProduct() {
  * - recurring: assinatura com renovação automática (cartão, Apple Pay, Google Pay)
  * - one_time: pagamento avulso de um período (Pix)
  */
+let productSynced = false;
+
+/**
+ * Mantém o nome e a descrição do produto na Stripe iguais aos do site (por
+ * exemplo, depois de mudar o nome do app). Roda uma vez por servidor; uma
+ * falha aqui não impede a venda.
+ */
+async function syncProductName() {
+  if (productSynced) return;
+  productSynced = true;
+  try {
+    const product = await stripe().products.retrieve(PRODUCT_ID);
+    if (product.name !== PREMIUM.name || product.description !== PRODUCT_DESCRIPTION) {
+      await stripe().products.update(PRODUCT_ID, { name: PREMIUM.name, description: PRODUCT_DESCRIPTION });
+    }
+  } catch (error) {
+    if (!isStripeError(error, "resource_missing")) console.error("[billing] falha ao atualizar o produto", error);
+  }
+}
+
 export async function getPriceId(interval: BillingInterval, type: "recurring" | "one_time") {
+  await syncProductName();
   const amount = PREMIUM.priceCents[interval];
   const lookupKey = `fm_premium_${type}_${interval}_${amount}_${PREMIUM.currency}`;
   const cached = priceCache.get(lookupKey);
@@ -95,6 +117,12 @@ export async function getPortalConfigurationId(baseUrl: string) {
   const existing = await stripe().billingPortal.configurations.list({ active: true, limit: 100 });
   const match = existing.data.find((c) => c.metadata?.app === "family-money" && c.metadata?.signature === signature);
   if (match) {
+    if (match.business_profile.headline !== PORTAL_HEADLINE || match.name !== SITE.name) {
+      // Nome do app mudou: atualiza o texto do portal (sem impedir o acesso se falhar).
+      await stripe()
+        .billingPortal.configurations.update(match.id, { name: SITE.name, business_profile: { headline: PORTAL_HEADLINE } })
+        .catch((error) => console.error("[billing] falha ao atualizar o portal", error));
+    }
     portalCache.set(signature, match.id);
     return match.id;
   }
@@ -102,9 +130,9 @@ export async function getPortalConfigurationId(baseUrl: string) {
   // A Stripe só aceita links públicos (https) para as políticas.
   const isPublic = baseUrl.startsWith("https://");
   const created = await stripe().billingPortal.configurations.create({
-    name: "Family Money",
+    name: SITE.name,
     business_profile: {
-      headline: "Family Money Premium: gerencie a sua assinatura.",
+      headline: PORTAL_HEADLINE,
       ...(isPublic ? { privacy_policy_url: `${baseUrl}/privacidade`, terms_of_service_url: `${baseUrl}/termos` } : {}),
     },
     features: {

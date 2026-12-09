@@ -19,7 +19,7 @@ export function LegalDocument({ title, summary, children }: { title: string; sum
 export function ContactLine() {
   return (
     <p>
-      O responsável pelo Family Money e pelo tratamento dos seus dados é <strong>{SITE.developer}</strong>.
+      O responsável pelo Prospéra System e pelo tratamento dos seus dados é <strong>{SITE.developer}</strong>.
       {SITE.contactEmail ? (
         <>
           {" "}

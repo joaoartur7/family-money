@@ -5,11 +5,11 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Family Money",
-    template: "%s · Family Money",
+    default: "Prospéra System",
+    template: "%s · Prospéra System",
   },
   description: "Controle financeiro pessoal e familiar: contas, cartões, orçamento, metas e relatórios.",
-  applicationName: "Family Money",
+  applicationName: "Prospéra System",
 };
 
 export const viewport: Viewport = {

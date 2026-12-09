@@ -1,5 +1,5 @@
 /**
- * Dados de demonstração do Family Money.
+ * Dados de demonstração do Prospéra System.
  *
  * Cria a "Família Souza" com 3 membros e ~6 meses de histórico realista
  * (contas, cartões com parcelas, orçamento e metas), sempre relativo à data atual.
@@ -7,9 +7,9 @@
  *   npm run db:seed
  *
  * Logins (senha: demo1234):
- *   ana@familymoney.app    → host da família
- *   carlos@familymoney.app → membro
- *   julia@familymoney.app  → membro
+ *   ana@prosperasystem.app    → host da família
+ *   carlos@prosperasystem.app → membro
+ *   julia@prosperasystem.app  → membro
  */
 import "dotenv/config";
 import bcrypt from "bcryptjs";
@@ -35,7 +35,7 @@ const db = new PrismaClient({
   adapter: new PrismaPg({ connectionString: directDatabaseUrl() }),
 });
 
-const DEMO_EMAILS = ["ana@familymoney.app", "carlos@familymoney.app", "julia@familymoney.app"];
+const DEMO_EMAILS = ["ana@prosperasystem.app", "carlos@prosperasystem.app", "julia@prosperasystem.app"];
 
 // PRNG determinístico (mulberry32) para dados reproduzíveis.
 let seed = 20261205;
@@ -333,7 +333,7 @@ async function main() {
 
   const count = await db.transaction.count({ where: { spaceId } });
   console.log(`✔ Família Souza criada com ${count} lançamentos (${months[0]} → ${month}).`);
-  console.log("  Logins (senha demo1234): ana@familymoney.app (host), carlos@familymoney.app, julia@familymoney.app");
+  console.log("  Logins (senha demo1234): ana@prosperasystem.app (host), carlos@prosperasystem.app, julia@prosperasystem.app");
 }
 
 main()

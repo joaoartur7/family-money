@@ -184,7 +184,7 @@ export default async function DashboardPage() {
             <div className="flex-1">
               <h2 className="text-base font-semibold">Vamos começar?</h2>
               <p className="mt-0.5 text-sm text-muted">
-                Cadastre suas contas e cartões. Depois é só registrar receitas e despesas — o resto o Family Money calcula.
+                Cadastre suas contas e cartões. Depois é só registrar receitas e despesas — o resto o Prospéra System calcula.
               </p>
             </div>
             <div className="flex gap-2">

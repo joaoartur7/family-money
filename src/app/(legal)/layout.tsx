@@ -8,7 +8,7 @@ export default function LegalLayout({ children }: LayoutProps<"/">) {
     <div className="min-h-dvh">
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6 py-5">
-          <Link href="/" aria-label="Family Money — início">
+          <Link href="/" aria-label="Prospéra System — início">
             <Logo />
           </Link>
           <Link href="/" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-fg">

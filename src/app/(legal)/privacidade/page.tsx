@@ -4,7 +4,7 @@ import { ContactLine, LegalDocument } from "@/components/legal/legal-document";
 
 export const metadata: Metadata = {
   title: "Política de privacidade",
-  description: "Como o Family Money coleta, usa, compartilha e protege seus dados pessoais.",
+  description: "Como o Prospéra System coleta, usa, compartilha e protege seus dados pessoais.",
 };
 
 export default function PrivacyPage() {
@@ -13,7 +13,7 @@ export default function PrivacyPage() {
       title="Política de privacidade"
       summary={
         <>
-          <strong>Resumo:</strong> usamos seus dados apenas para fazer o Family Money funcionar. Não vendemos seus dados,
+          <strong>Resumo:</strong> usamos seus dados apenas para fazer o Prospéra System funcionar. Não vendemos seus dados,
           não exibimos anúncios e não usamos ferramentas de rastreamento. Seu espaço Pessoal é visto só por você. O que
           você registra numa família é visto pelos membros dessa família. Você pode corrigir, exportar e excluir seus dados
           a qualquer momento.
@@ -21,7 +21,7 @@ export default function PrivacyPage() {
       }
     >
       <p>
-        Esta política explica como o <strong>Family Money</strong> trata dados pessoais, de acordo com a Lei Geral de
+        Esta política explica como o <strong>Prospéra System</strong> trata dados pessoais, de acordo com a Lei Geral de
         Proteção de Dados Pessoais (LGPD, Lei nº 13.709/2018). Ao criar uma conta ou usar o site, você declara que leu e
         entendeu este documento.
       </p>
@@ -47,7 +47,7 @@ export default function PrivacyPage() {
         <li>
           <strong>Dados da assinatura Premium:</strong> plano escolhido, situação da assinatura, datas e valores dos
           pagamentos e o identificador do cliente na Stripe. Os dados do cartão ou do Pix são informados diretamente na
-          página de pagamento da Stripe: o Family Money <strong>não recebe nem guarda</strong> o número do cartão nem o
+          página de pagamento da Stripe: o Prospéra System <strong>não recebe nem guarda</strong> o número do cartão nem o
           código de segurança.
         </li>
         <li>
@@ -58,7 +58,7 @@ export default function PrivacyPage() {
       </ul>
       <p>
         <strong>Não pedimos</strong> senhas de banco, número completo ou código de segurança de cartões, CPF, documentos
-        ou sua localização. O Family Money não se conecta ao seu banco: todas as informações são digitadas por você. Se a
+        ou sua localização. O Prospéra System não se conecta ao seu banco: todas as informações são digitadas por você. Se a
         Stripe precisar de algum dado para processar um pagamento (como o CPF no Pix), ele é pedido e tratado
         diretamente por ela.
       </p>
@@ -98,7 +98,7 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Prestadores de serviço:</strong> a Vercel (hospedagem do site) e o Neon (banco de dados) processam os
-          dados apenas para prestar esses serviços ao Family Money. A Stripe processa os pagamentos do Premium e recebe o
+          dados apenas para prestar esses serviços ao Prospéra System. A Stripe processa os pagamentos do Premium e recebe o
           nome e o e-mail de quem assina, além dos dados de pagamento que a pessoa informa a ela. A Stripe trata esses
           dados também conforme a{" "}
           <a href="https://stripe.com/br/privacy" target="_blank" rel="noreferrer">
@@ -196,7 +196,7 @@ export default function PrivacyPage() {
 
       <h2>10. Crianças e adolescentes</h2>
       <p>
-        O Family Money é pensado para o uso em família. Contas de menores de 18 anos devem ser criadas com a autorização
+        O Prospéra System é pensado para o uso em família. Contas de menores de 18 anos devem ser criadas com a autorização
         e o acompanhamento dos pais ou responsáveis, que normalmente são o host da família.
       </p>
 
@@ -208,7 +208,7 @@ export default function PrivacyPage() {
 
       <h2>12. Mudanças nesta política</h2>
       <p>
-        Esta política pode ser atualizada para refletir mudanças no Family Money ou na legislação. A data da última
+        Esta política pode ser atualizada para refletir mudanças no Prospéra System ou na legislação. A data da última
         atualização fica no topo da página e, se houver mudança relevante, ela será avisada no próprio site.
       </p>
     </LegalDocument>

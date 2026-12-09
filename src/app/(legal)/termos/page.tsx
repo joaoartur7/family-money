@@ -7,7 +7,7 @@ import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Termos de uso",
-  description: "Regras de uso do Family Money, planos, pagamentos, cancelamento e reembolso.",
+  description: "Regras de uso do Prospéra System, planos, pagamentos, cancelamento e reembolso.",
 };
 
 export default function TermsPage() {
@@ -18,7 +18,7 @@ export default function TermsPage() {
       title="Termos de uso"
       summary={
         <>
-          <strong>Resumo:</strong> o Family Money organiza as finanças pessoais e da família. O plano Grátis tem limites. O
+          <strong>Resumo:</strong> o Prospéra System organiza as finanças pessoais e da família. O plano Grátis tem limites. O
           Premium é uma assinatura individual: quem assina fica sem limites e pode criar a família, e os membros usam sem
           limites e sem pagar. Você pode cancelar quando quiser e, em
           até 7 dias da contratação, pedir o reembolso integral. O app ajuda a organizar, mas não movimenta dinheiro e não
@@ -27,14 +27,14 @@ export default function TermsPage() {
       }
     >
       <p>
-        Estes termos regem o uso do <strong>Family Money</strong>, oferecido por <strong>{SITE.developer}</strong>. Ao
+        Estes termos regem o uso do <strong>Prospéra System</strong>, oferecido por <strong>{SITE.developer}</strong>. Ao
         criar uma conta ou assinar um plano, você declara que leu e concorda com eles e com a{" "}
         <Link href="/privacidade">Política de privacidade</Link>.
       </p>
 
       <h2>1. O serviço</h2>
       <p>
-        O Family Money é uma ferramenta on-line para registrar e acompanhar receitas, despesas, contas, cartões de
+        O Prospéra System é uma ferramenta on-line para registrar e acompanhar receitas, despesas, contas, cartões de
         crédito, orçamentos e metas, sozinho ou em família. O app <strong>não é um banco</strong>, não se conecta à sua
         conta bancária, não faz pagamentos ou transferências em seu nome e não oferece recomendação de investimento. As
         informações são digitadas por você, que é responsável pelo que registra.
@@ -93,7 +93,7 @@ export default function TermsPage() {
 
       <h2>5. Pagamento</h2>
       <p>
-        Os pagamentos são processados pela <strong>Stripe</strong>, numa página segura dela. O Family Money não recebe
+        Os pagamentos são processados pela <strong>Stripe</strong>, numa página segura dela. O Prospéra System não recebe
         nem guarda os dados do seu cartão.
       </p>
       <ul>
@@ -140,7 +140,7 @@ export default function TermsPage() {
       <h2>9. Uso adequado</h2>
       <p>Não é permitido:</p>
       <ul>
-        <li>usar o Family Money para atividades ilegais ou para registrar dados de terceiros sem autorização;</li>
+        <li>usar o Prospéra System para atividades ilegais ou para registrar dados de terceiros sem autorização;</li>
         <li>tentar acessar contas ou famílias de outras pessoas, ou burlar as permissões e os limites dos planos;</li>
         <li>sobrecarregar, atacar ou tentar interromper o funcionamento do site.</li>
       </ul>
@@ -151,7 +151,7 @@ export default function TermsPage() {
 
       <h2>10. Disponibilidade e responsabilidade</h2>
       <p>
-        Trabalhamos para manter o Family Money sempre no ar e seguro, mas podem ocorrer interrupções para manutenção ou
+        Trabalhamos para manter o Prospéra System sempre no ar e seguro, mas podem ocorrer interrupções para manutenção ou
         por falhas de provedores. Recomendamos guardar uma cópia dos seus lançamentos de vez em quando (no Premium, em
         Relatórios → Exportar CSV; no plano Grátis, pedindo pelo contato da seção 13). Os
         números exibidos dependem do que você registra, e as decisões financeiras tomadas com base neles são suas. Nada
@@ -160,7 +160,7 @@ export default function TermsPage() {
 
       <h2>11. Encerramento do serviço</h2>
       <p>
-        Se o Family Money deixar de funcionar, avisaremos com pelo menos 30 dias de antecedência, para que você exporte
+        Se o Prospéra System deixar de funcionar, avisaremos com pelo menos 30 dias de antecedência, para que você exporte
         seus dados, e devolveremos o valor proporcional dos períodos pagos e não usados.
       </p>
 
