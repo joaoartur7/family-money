@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Minus, Plus } from "lucide-react";
 import { saveTransactionAction } from "@/actions/transactions";
 import { useActionForm } from "@/components/ui/use-action-form";
 import { Field, FormError, Input, Label, Select, Textarea } from "@/components/ui/field";
@@ -31,6 +32,12 @@ export type TransactionInitial = {
   /** Cobrança de uma assinatura ativa no cartão. */
   recurring?: boolean;
 };
+
+const MAX_INSTALLMENTS = 48;
+
+function clampInstallments(n: number) {
+  return Math.min(MAX_INSTALLMENTS, Math.max(1, Math.round(n)));
+}
 
 function localToday() {
   const d = new Date();
@@ -69,9 +76,11 @@ export function TransactionForm({
   const [paid, setPaid] = useState(initial?.paid ?? true);
   const [paidTouched, setPaidTouched] = useState(editing);
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
-  // Número de parcelas, ou "assinatura" (repete todo mês até cancelar).
-  const [installments, setInstallments] = useState<number | "assinatura">(1);
-  const subscription = installments === "assinatura";
+  // Parcelado (a pessoa digita o número de parcelas) ou assinatura (repete todo mês até cancelar).
+  const [plan, setPlan] = useState<"parcelado" | "assinatura">("parcelado");
+  const [installmentsText, setInstallmentsText] = useState("1");
+  const subscription = plan === "assinatura";
+  const installments = clampInstallments(Number(installmentsText) || 1);
   const [amountText, setAmountText] = useState("");
   const [showNotes, setShowNotes] = useState(!!initial?.notes);
 
@@ -85,9 +94,9 @@ export function TransactionForm({
     if (!card || !date) return null;
     const invoice = invoiceMonthFor(date, card.closingDay, card.dueDay);
     const cents = parseMoneyToCents(amountText);
-    const parts = cents && typeof installments === "number" && installments > 1 ? splitInstallments(cents, installments) : null;
+    const parts = cents && !subscription && installments > 1 ? splitInstallments(cents, installments) : null;
     return { invoice, parts, cents };
-  }, [card, date, amountText, installments]);
+  }, [card, date, amountText, installments, subscription]);
 
   const noSources = options.accounts.length === 0 && (!isExpense || options.cards.length === 0);
 
@@ -218,21 +227,74 @@ export function TransactionForm({
       </div>
 
       {isCard && !editing ? (
-        <Field label="Parcelamento" htmlFor="tx-installments">
-          <Select
-            id="tx-installments"
-            name="installments"
-            value={installments}
-            onChange={(e) => setInstallments(e.target.value === "assinatura" ? "assinatura" : Number(e.target.value))}
-          >
-            {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>
-                {n === 1 ? "À vista (1x)" : `${n}x`}
-              </option>
-            ))}
-            <option value="assinatura">Assinatura (todo mês)</option>
-          </Select>
-        </Field>
+        <div>
+          <Label htmlFor={subscription ? undefined : "tx-installments"}>Parcelamento</Label>
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="radiogroup" aria-label="Tipo de compra" className="inline-flex h-10 items-center rounded-xl bg-surface-2 p-1">
+              {(
+                [
+                  ["parcelado", "Parcelado"],
+                  ["assinatura", "Assinatura"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={plan === value}
+                  onClick={() => setPlan(value)}
+                  className={cn(
+                    "h-8 cursor-pointer rounded-lg px-3.5 text-[13px] font-medium transition-colors",
+                    plan === value ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {/* O valor enviado já vem corrigido (1 a 48), mesmo se a pessoa enviar sem sair do campo. */}
+            <input type="hidden" name="installments" value={subscription ? "assinatura" : installments} />
+            {subscription ? null : (
+              <div className="flex items-center gap-2">
+                <div className="flex h-10 items-center rounded-xl border border-border bg-surface focus-within:border-primary focus-within:ring-4 focus-within:ring-[var(--ring)]">
+                  <button
+                    type="button"
+                    aria-label="Menos uma parcela"
+                    disabled={installments <= 1}
+                    onClick={() => setInstallmentsText(String(clampInstallments(installments - 1)))}
+                    className="flex size-10 cursor-pointer items-center justify-center text-muted hover:text-fg disabled:cursor-default disabled:opacity-40"
+                  >
+                    <Minus className="size-4" />
+                  </button>
+                  <input
+                    id="tx-installments"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    aria-label="Número de parcelas"
+                    value={installmentsText}
+                    onChange={(e) => setInstallmentsText(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                    onBlur={() => setInstallmentsText(String(installments))}
+                    onFocus={(e) => e.target.select()}
+                    className="tabular h-full w-10 bg-transparent text-center text-sm font-medium text-fg outline-none"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Mais uma parcela"
+                    disabled={installments >= MAX_INSTALLMENTS}
+                    onClick={() => setInstallmentsText(String(clampInstallments(installments + 1)))}
+                    className="flex size-10 cursor-pointer items-center justify-center text-muted hover:text-fg disabled:cursor-default disabled:opacity-40"
+                  >
+                    <Plus className="size-4" />
+                  </button>
+                </div>
+                <span className="text-[13px] text-muted">{installments === 1 ? "À vista" : "parcelas"}</span>
+              </div>
+            )}
+          </div>
+          {!subscription && Number(installmentsText) > MAX_INSTALLMENTS ? (
+            <p className="mt-1.5 text-[12px] text-muted">O máximo é {MAX_INSTALLMENTS} parcelas.</p>
+          ) : null}
+        </div>
       ) : null}
 
       {isCard && preview ? (
