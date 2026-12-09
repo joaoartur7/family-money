@@ -1,18 +1,22 @@
 import type { NextRequest } from "next/server";
 import { getContext, getCurrentUser } from "@/lib/auth";
-import { getPlanLimits } from "@/lib/limits";
 import { getReportData, resolveReportPeriod } from "@/lib/report/data";
 import { renderReportPdf } from "@/lib/report/pdf";
 
 /**
  * Baixa o relatório do período em PDF (?periodo=3|6|12|ano), o mesmo da
- * página Relatórios. No plano Grátis, sempre os últimos meses liberados.
+ * página Relatórios. Exportar (PDF ou CSV) é do Premium.
  */
 export async function GET(request: NextRequest) {
   if (!(await getCurrentUser())) return new Response("Não autorizado", { status: 401 });
   const ctx = await getContext();
-  const limits = await getPlanLimits();
-  const period = resolveReportPeriod(request.nextUrl.searchParams.get("periodo"), limits.limited);
+  if (!ctx.premium) {
+    return new Response("O relatório em PDF faz parte do Premium. Assine em /plano.", {
+      status: 403,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+  const period = resolveReportPeriod(request.nextUrl.searchParams.get("periodo"), false);
 
   const report = await getReportData(ctx, period);
   const spaceName = ctx.isFamily ? ctx.space.name : "Pessoal";

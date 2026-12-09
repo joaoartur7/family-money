@@ -90,8 +90,7 @@ O Prospéra System já vem pronto para cobrar uma assinatura **Premium por pesso
 | Cartões de crédito | 1 | ilimitados |
 | Metas | 1 | ilimitadas |
 | Relatórios | últimos 3 meses | completos |
-| Relatório em PDF | últimos 3 meses | todos os períodos |
-| Exportação em CSV | — | ✓ |
+| Exportação em PDF e CSV | — | ✓ |
 | Gastos e receitas fixos, financiamentos | — | ✓ |
 | Criar família e convidar membros | — | ✓ ilimitados |
 | Preço | R$ 0 | R$ 27,90/mês ou R$ 279,00/ano |

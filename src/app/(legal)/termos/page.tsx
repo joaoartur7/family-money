@@ -71,7 +71,7 @@ export default function TermsPage() {
           <strong>Grátis:</strong> sem prazo para acabar, com lançamentos, faturas e orçamento sem limite, mas com até{" "}
           {FREE_LIMITS.accounts} contas ativas, {FREE_LIMITS.cards} cartão de crédito e {FREE_LIMITS.goals} meta, somando
           o espaço Pessoal e as famílias de que você é host. Os relatórios mostram os últimos {FREE_LIMITS.reportMonths}{" "}
-          meses, e a exportação em CSV não está incluída. No plano Grátis não é possível criar famílias nem cadastrar
+          meses, e a exportação (PDF e CSV) não está incluída. No plano Grátis não é possível criar famílias nem cadastrar
           gastos e receitas fixos ou financiamentos.
         </li>
         <li>

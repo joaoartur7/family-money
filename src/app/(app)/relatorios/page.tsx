@@ -56,20 +56,28 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
                 );
               })}
             </nav>
-            <a href={`/api/relatorio?periodo=${period.key}`} className={buttonClass("outline")} download>
-              <FileDown />
-              Baixar PDF
-            </a>
             {limits.limited ? (
-              <Link href="/plano" className={buttonClass("outline")} title="Disponível no Premium">
-                <Lock />
-                Exportar CSV
-              </Link>
+              <>
+                <Link href="/plano" className={buttonClass("outline")} title="Disponível no Premium">
+                  <Lock />
+                  Baixar PDF
+                </Link>
+                <Link href="/plano" className={buttonClass("outline")} title="Disponível no Premium">
+                  <Lock />
+                  Exportar CSV
+                </Link>
+              </>
             ) : (
-              <a href={`/api/exportar?de=${period.from}&ate=${period.to}`} className={buttonClass("outline")} download>
-                <Download />
-                Exportar CSV
-              </a>
+              <>
+                <a href={`/api/relatorio?periodo=${period.key}`} className={buttonClass("outline")} download>
+                  <FileDown />
+                  Baixar PDF
+                </a>
+                <a href={`/api/exportar?de=${period.from}&ate=${period.to}`} className={buttonClass("outline")} download>
+                  <Download />
+                  Exportar CSV
+                </a>
+              </>
             )}
           </>
         }
@@ -78,7 +86,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
       {limits.limited ? (
         <UpgradeNotice className="mb-6">
           No plano Grátis, os relatórios mostram os últimos {FREE_LIMITS.reportMonths} meses. Assine o Premium para ver 6 e 12 meses, o
-          ano inteiro e exportar seus lançamentos em CSV.
+          ano inteiro e baixar o relatório em PDF e seus lançamentos em CSV.
         </UpgradeNotice>
       ) : null}
 

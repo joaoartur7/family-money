@@ -3,7 +3,7 @@
  * cliente: não contém segredos.
  *
  * - Grátis: até 2 contas, 1 cartão, 1 meta e relatórios dos últimos 3 meses,
- *   sem exportação em CSV, e sem criar família.
+ *   sem exportação (PDF e CSV), e sem criar família.
  * - Premium (por pessoa): quem assina fica sem limites e pode criar famílias e
  *   convidar membros. Os membros usam sem limites e sem pagar nada, na família
  *   e no espaço Pessoal de cada um.
@@ -42,7 +42,7 @@ export const FIXED_PREMIUM_MESSAGE = "Gastos e receitas fixos são do plano Prem
 export const PREMIUM_FEATURES = [
   "Contas, cartões e metas ilimitados",
   "Gastos e receitas fixos, com aviso do que falta pagar, e financiamentos (casa, carro)",
-  "Relatórios completos, em PDF, e exportação em CSV",
+  "Relatórios completos e exportação em PDF e CSV",
   "Crie sua família e convide quantos membros quiser",
   "Os membros também ficam sem limites, sem pagar nada",
 ];
@@ -50,7 +50,7 @@ export const PREMIUM_FEATURES = [
 export const FREE_FEATURES = [
   "Lançamentos, faturas e orçamento sem limite",
   `Até ${FREE_LIMITS.accounts} contas, ${FREE_LIMITS.cards} cartão de crédito e ${FREE_LIMITS.goals} meta`,
-  `Relatórios dos últimos ${FREE_LIMITS.reportMonths} meses, também em PDF`,
+  `Relatórios dos últimos ${FREE_LIMITS.reportMonths} meses, sem exportação`,
 ];
 
 export function isBillingInterval(value: unknown): value is BillingInterval {
