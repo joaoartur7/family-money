@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
 import { CircleCheck, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,8 +23,14 @@ declare global {
   }
 }
 
-/** standalone: aberto como app · installed: acabou de instalar · available: dá para instalar com um clique */
-type InstallStatus = "standalone" | "installed" | "available" | "unavailable";
+/**
+ * desktop: dentro do app de computador (.exe/.dmg) · standalone: aberto como app instalado pelo navegador ·
+ * installed: acabou de instalar · available: dá para instalar com um clique
+ */
+type InstallStatus = "desktop" | "standalone" | "installed" | "available" | "unavailable";
+
+/** O app de computador (pasta desktop/) acrescenta esta marca ao user agent. */
+export const DESKTOP_APP_MARK = "ProsperaSystemDesktop/";
 
 const STANDALONE_QUERY = "(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: minimal-ui)";
 
@@ -38,6 +45,7 @@ function subscribe(onChange: () => void) {
 }
 
 function getStatus(): InstallStatus {
+  if (navigator.userAgent.includes(DESKTOP_APP_MARK)) return "desktop";
   if (matchMedia(STANDALONE_QUERY).matches || (navigator as Navigator & { standalone?: boolean }).standalone) {
     return "standalone";
   }
@@ -108,6 +116,16 @@ export function InstallAppPanel({ className }: { className?: string }) {
   const status = useInstallStatus();
   const platform = useSyncExternalStore(noopSubscribe, detectPlatform, () => "desktop" as const);
 
+  if (status === "desktop") {
+    return (
+      <div className={cn("space-y-2", className)}>
+        <StatusLine>Você está usando o app do computador.</StatusLine>
+        <p className="text-[13px] text-muted">Ele abre o site direto, então está sempre na versão mais nova.</p>
+      </div>
+    );
+  }
+
+  const mobile = platform === "ios" || platform === "android";
   return (
     <div className={cn("space-y-4", className)}>
       <p className="text-[13px] text-muted">
@@ -122,6 +140,15 @@ export function InstallAppPanel({ className }: { className?: string }) {
         <InstallAppButton variant="primary" size="md" label="Instalar o app" />
       ) : (
         <p className="rounded-xl bg-surface-2 px-3.5 py-3 text-[13px] text-fg">{HOW_TO[platform]}</p>
+      )}
+      {mobile ? null : (
+        <p className="border-t border-border pt-4 text-[13px] text-muted">
+          Prefere um instalador?{" "}
+          <Link href="/baixar" className="font-medium text-primary hover:underline">
+            Baixe para Windows (.exe) ou Mac (.dmg)
+          </Link>
+          .
+        </p>
       )}
     </div>
   );

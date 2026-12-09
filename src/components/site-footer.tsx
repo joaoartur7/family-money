@@ -3,7 +3,7 @@ import { SITE } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 /**
- * Rodapé com o crédito do desenvolvedor e os links das políticas.
+ * Rodapé com o crédito do desenvolvedor, o link para baixar o app e os das políticas.
  * `layout="row"` alinha os itens lado a lado em telas maiores.
  */
 export function SiteFooter({ className, layout = "row" }: { className?: string; layout?: "row" | "stack" }) {
@@ -18,7 +18,11 @@ export function SiteFooter({ className, layout = "row" }: { className?: string; 
       <p>
         Site desenvolvido por <span className="font-medium text-muted">{SITE.developer}</span>
       </p>
-      <nav aria-label="Políticas" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+      <nav aria-label="Links do site" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+        <Link href="/baixar" className="hover:text-fg hover:underline">
+          Baixar o app
+        </Link>
+        <span aria-hidden>·</span>
         <Link href="/termos" className="hover:text-fg hover:underline">
           Termos de uso
         </Link>

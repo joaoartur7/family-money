@@ -196,6 +196,9 @@ export default function LandingPage() {
               <MonitorSmartphone className="size-4 shrink-0" />
               Use no navegador ou instale como app no computador e no celular.
             </p>
+            <Link href="/baixar" className="text-[13px] font-medium text-primary hover:underline">
+              Baixar para Windows e Mac
+            </Link>
             <InstallAppButton variant="ghost" size="sm" />
           </div>
           <Preview />

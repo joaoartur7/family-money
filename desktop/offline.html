@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta name="theme-color" content="#f6f6f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)">
+<title>Sem conexão · Prospéra System</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f6f6f7; --surface: #fff; --fg: #18181b; --muted: #6b6b73; --border: #e6e7ea; --primary: #0d9488; --primary-hover: #0f766e; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0b0b0d; --surface: #161618; --fg: #f4f4f5; --muted: #a1a1aa; --border: #26262a; --primary: #14b8a6; --primary-hover: #2dd4bf; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--fg);
+         font-family: Geist, Inter, "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { width: 100%; max-width: 380px; text-align: center; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
+  .brand span { color: var(--primary); }
+  .card { margin-top: 28px; padding: 28px 24px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); }
+  h1 { margin: 0; font-size: 19px; letter-spacing: -0.01em; }
+  p { margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+  button { margin-top: 22px; height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--primary); color: #fff;
+           font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+  button:hover { background: var(--primary-hover); }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">
+    <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true">
+      <defs><linearGradient id="g" x1="6" y1="4" x2="44" y2="46" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2dd4bf"/><stop offset="0.55" stop-color="#0d9488"/><stop offset="1" stop-color="#115e59"/></linearGradient></defs>
+      <rect width="48" height="48" rx="14" fill="url(#g)"/>
+      <path d="M10 22.5 24 11l14 11.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="15.25" y="30" width="4.5" height="6.5" rx="2.25" fill="#fff" fill-opacity="0.7"/>
+      <rect x="21.75" y="26" width="4.5" height="10.5" rx="2.25" fill="#fff" fill-opacity="0.85"/>
+      <rect x="28.25" y="22.5" width="4.5" height="14" rx="2.25" fill="#fff"/>
+    </svg>
+    <div>Prospéra<span>System</span></div>
+  </div>
+  <div class="card">
+    <h1>Sem conexão com a internet</h1>
+    <p>Confira sua conexão. Seus dados ficam guardados com segurança na nuvem e, assim que a internet voltar, o app abre sozinho.</p>
+    <button type="button" id="retry">Tentar de novo</button>
+  </div>
+</main>
+<script>
+  // Volta para a página que não abriu (o app só aceita endereços do próprio site).
+  var target = new URLSearchParams(location.search).get("url");
+  function retry() { if (target) location.href = target; }
+  document.getElementById("retry").addEventListener("click", retry);
+  addEventListener("online", retry);
+</script>
+</body>
+</html>

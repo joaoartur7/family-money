@@ -1,0 +1,81 @@
+# Gera os instaladores do app de computador (pasta desktop/) e publica no
+# GitHub Releases: Windows (.exe) e Mac (.dmg para Apple Silicon e Intel).
+# Roda quando algo muda em desktop/ ou neste arquivo, ou manualmente em Actions.
+# Os nomes dos arquivos são fixos, então o site sempre aponta para a versão mais nova.
+name: App de computador
+
+on:
+  push:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Instalador ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            command: npx electron-builder --win --x64 --publish never
+            files: desktop/dist/*.exe
+          - name: Mac
+            os: macos-latest
+            command: npx electron-builder --mac --arm64 --x64 --publish never
+            files: desktop/dist/*.dmg
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: ${{ matrix.command }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador-${{ matrix.name }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  release:
+    name: Publicar
+    needs: build
+    # Só a branch principal publica; as outras apenas testam a montagem.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: instalador-*
+          path: out
+          merge-multiple: true
+      - name: Publicar no GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./desktop/package.json').version")
+          TAG="desktop-v$VERSION"
+          ls -la out
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber
+          else
+            gh release create "$TAG" out/* --target "$GITHUB_SHA" --latest \
+              --title "Prospéra System $VERSION para computador" \
+              --notes "Instaladores do app de computador do Prospéra System: Windows (.exe) e Mac (.dmg para Apple Silicon e Intel). Baixe pela página Baixar o app, no site."
+          fi

@@ -194,6 +194,16 @@ O Prospéra System é um app instalável (PWA). Não há arquivo para baixar: o 
 
 Os arquivos ficam em `src/app/manifest.ts` (nome, ícones e atalhos), `public/icons/` e `src/app/apple-icon.png` (ícones), `public/sw.js` (service worker) e `public/offline.html` (página sem internet). O service worker não guarda dados financeiros no aparelho.
 
+## App para computador (.exe e .dmg)
+
+Além da instalação pelo navegador, há instaladores para baixar na página **/baixar** do site: Windows (`.exe`) e Mac (`.dmg`, um para Apple Silicon e outro para Intel). O app fica na pasta `desktop/` e é feito com Electron: uma janela própria que abre o site, com menus em português, links externos abrindo no navegador, página "Sem conexão" e tamanho da janela lembrado. Como ele abre o site, cada deploy já vale no app; só é preciso gerar instaladores novos quando algo em `desktop/` muda.
+
+- **Como os instaladores são gerados:** o workflow `.github/workflows/desktop.yml` roda no GitHub Actions sempre que algo em `desktop/` muda. Ele monta o `.exe` (Windows) e os `.dmg` (Mac) e publica no GitHub Releases com a tag `desktop-v<versão>` e nomes de arquivo fixos. O site lê a versão mais nova sozinho (atualiza a cada 15 minutos).
+- **Nova versão:** aumente `version` em `desktop/package.json` e faça o push. Também dá para rodar o workflow manualmente em **Actions → App de computador → Run workflow**.
+- **Endereço do site:** fica em `desktop/config.json`. Se o domínio mudar, atualize esse arquivo e faça o push.
+- **Testar no computador:** `cd desktop && npm install && npm start`; com `PROSPERA_URL=http://localhost:3000 npm start` o app abre o servidor local.
+- **Assinatura digital:** os instaladores ainda não são assinados, então na primeira abertura o Windows mostra "O Windows protegeu o computador" e o Mac pede confirmação em Ajustes do Sistema → Privacidade e Segurança. A página /baixar explica o passo a passo. Para tirar os avisos é preciso um certificado de assinatura para Windows e a conta de desenvolvedor da Apple (US$ 99/ano); com eles, basta configurar os segredos do electron-builder (`CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`) no GitHub e remover `identity: "-"` da configuração do Mac.
+
 ## Estrutura
 
 ```
@@ -216,6 +226,7 @@ src/
   components/          UI (botões, campos, modais), gráficos e formulários
   lib/                 dinheiro, datas e faturas, consultas financeiras, sessão, banco
   lib/billing/         planos e preços, regras de acesso Premium e integração com a Stripe
+desktop/               app de computador (Electron): instaladores .exe e .dmg
 docs/                  capturas de tela
 vercel.json            build da Vercel (aplica as migrações antes do next build)
 ```

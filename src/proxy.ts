@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { decryptSession, SESSION_COOKIE } from "@/lib/session";
 
 const PUBLIC_ONLY = ["/entrar", "/cadastro"];
-const PUBLIC_ANY = ["/convite", "/sair", "/privacidade", "/cookies", "/termos", "/api/stripe/webhook"];
+const PUBLIC_ANY = ["/convite", "/sair", "/privacidade", "/cookies", "/termos", "/baixar", "/api/stripe/webhook"];
 
 /**
  * Checagem otimista de sessão: redireciona visitantes sem sessão para o login
