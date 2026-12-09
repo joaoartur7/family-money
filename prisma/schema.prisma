@@ -58,6 +58,7 @@ model User {
   memberships         Membership[]
   createdTransactions Transaction[]      @relation("TransactionCreatedBy")
   memberTransactions  Transaction[]      @relation("TransactionMember")
+  memberRecurrences   Recurrence[]       @relation("RecurrenceMember")
   contributions       GoalContribution[]
   heldCards           CreditCard[]       @relation("CardHolder")
 }
@@ -76,6 +77,7 @@ model Space {
   cards           CreditCard[]
   categories      Category[]
   transactions    Transaction[]
+  recurrences     Recurrence[]
   budgets         Budget[]
   goals           Goal[]
   invoicePayments InvoicePayment[]
@@ -136,6 +138,7 @@ model CreditCard {
   paymentAccount Account?         @relation("CardPaymentAccount", fields: [paymentAccountId], references: [id], onDelete: SetNull)
   holder         User?            @relation("CardHolder", fields: [holderId], references: [id], onDelete: SetNull)
   transactions   Transaction[]
+  recurrences    Recurrence[]
   payments       InvoicePayment[]
 
   @@index([spaceId])
@@ -152,6 +155,7 @@ model Category {
 
   space        Space         @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   transactions Transaction[]
+  recurrences  Recurrence[]
   budgets      Budget[]
 
   @@index([spaceId])
@@ -176,23 +180,59 @@ model Transaction {
   installmentGroupId String?
   installmentNumber  Int?
   installmentTotal   Int?
+  /// Cobrança gerada por uma assinatura (Recurrence) e o mês ("YYYY-MM") dela.
+  recurrenceId       String?
+  recurrenceMonth    String?
 
   memberId    String? // membro responsável pelo lançamento
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  space     Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  category  Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  account   Account?    @relation("TransactionAccount", fields: [accountId], references: [id], onDelete: Cascade)
-  toAccount Account?    @relation("TransactionToAccount", fields: [toAccountId], references: [id], onDelete: Cascade)
-  card      CreditCard? @relation(fields: [cardId], references: [id], onDelete: Cascade)
-  member    User?       @relation("TransactionMember", fields: [memberId], references: [id], onDelete: SetNull)
-  createdBy User?       @relation("TransactionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  space      Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  category   Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  account    Account?    @relation("TransactionAccount", fields: [accountId], references: [id], onDelete: Cascade)
+  toAccount  Account?    @relation("TransactionToAccount", fields: [toAccountId], references: [id], onDelete: Cascade)
+  card       CreditCard? @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  recurrence Recurrence? @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
+  member     User?       @relation("TransactionMember", fields: [memberId], references: [id], onDelete: SetNull)
+  createdBy  User?       @relation("TransactionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
+  @@unique([recurrenceId, recurrenceMonth])
   @@index([spaceId, date])
   @@index([cardId, invoiceMonth])
   @@index([installmentGroupId])
+}
+
+/// Assinatura no cartão (streaming, academia...): gera uma cobrança por mês na
+/// fatura do cartão até ser cancelada.
+model Recurrence {
+  id          String          @id @default(cuid())
+  spaceId     String
+  type        TransactionType @default(EXPENSE)
+  description String
+  amountCents Int
+  categoryId  String?
+  cardId      String
+  memberId    String?
+  notes       String?
+  /// Data da primeira cobrança; as próximas caem no mesmo dia de cada mês.
+  startDate   DateTime
+  /// Último mês ("YYYY-MM") já lançado.
+  lastMonth   String?
+  active      Boolean         @default(true)
+  canceledAt  DateTime?
+  createdById String?
+  createdAt   DateTime        @default(now())
+
+  space        Space         @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  card         CreditCard    @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  category     Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  member       User?         @relation("RecurrenceMember", fields: [memberId], references: [id], onDelete: SetNull)
+  transactions Transaction[]
+
+  @@index([spaceId, active])
+  @@index([cardId])
 }
 
 model InvoicePayment {

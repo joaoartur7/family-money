@@ -309,6 +309,7 @@ export const transactionInclude = {
   toAccount: { select: { id: true, name: true, color: true } },
   card: { select: { id: true, name: true, color: true } },
   member: { select: { id: true, name: true, color: true } },
+  recurrence: { select: { id: true, active: true } },
 } satisfies Prisma.TransactionInclude;
 
 export type TransactionRow = Prisma.TransactionGetPayload<{ include: typeof transactionInclude }>;

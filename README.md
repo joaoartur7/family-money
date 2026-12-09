@@ -23,7 +23,7 @@
 | **Receitas** | Salários, rendimentos, freelas e outras entradas, com recebido/a receber. |
 | **Planejamento** | Orçamento mensal com limite por categoria, alertas de atenção (≥ 80%) e estouro, "copiar mês anterior" e lista de gastos sem limite. |
 | **Contas** | Conta corrente, poupança, investimentos, carteira e outras; saldo calculado a partir dos lançamentos, transferências entre contas e arquivamento. |
-| **Cartões** | Limite, limite disponível, dia de fechamento e de vencimento, faturas mês a mês (aberta, fechada, vencida, paga), compras parceladas em até 48x e pagamento de fatura. |
+| **Cartões** | Limite, limite disponível, dia de fechamento e de vencimento, faturas mês a mês (aberta, fechada, vencida, paga), compras parceladas em até 48x, assinaturas (streaming, academia...) que entram na fatura todo mês até serem canceladas, e pagamento de fatura. |
 | **Metas** | Reserva de emergência, viagens, compras e outras; aportes e resgates, prazo, quanto guardar por mês e histórico. |
 | **Família** | Espaço compartilhado com um **host** e **membros**, convite por código ou link, troca de host, remoção de membros e gastos por pessoa. |
 | **Relatórios** | Receitas x despesas, evolução do patrimônio, despesas por categoria, receitas por origem, gastos por membro, histórico mensal em tabela, maiores despesas e exportação em CSV. |

@@ -6,6 +6,7 @@ import * as z from "zod";
 import { db } from "@/lib/db";
 import { canModify, getContext } from "@/lib/auth";
 import { lockedReason } from "@/lib/limits";
+import { syncRecurrences } from "@/lib/recurrences";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { MAX_CENTS, parseMoneyToCents, splitInstallments } from "@/lib/money";
 import { addMonths, addMonthsToISODate, dateFromISO, invoiceMonthFor, isValidISODate } from "@/lib/dates";
@@ -48,6 +49,8 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
   const ctx = await getContext();
   const id = (formData.get("id") as string) || null;
 
+  // "Assinatura" no parcelamento: a compra se repete todo mês no cartão.
+  const subscription = formData.get("installments") === "assinatura";
   const parsed = TransactionSchema.safeParse({
     type: formData.get("type"),
     description: formData.get("description"),
@@ -55,7 +58,7 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
     date: formData.get("date"),
     categoryId: (formData.get("categoryId") as string) || undefined,
     source: formData.get("source") ?? "",
-    installments: formData.get("installments") || 1,
+    installments: subscription ? 1 : formData.get("installments") || 1,
     paid: formData.get("paid") === "on",
     memberId: (formData.get("memberId") as string) || undefined,
     notes: (formData.get("notes") as string) || undefined,
@@ -112,6 +115,21 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
     });
     if (blocked) return fail(blocked);
 
+    // Cobrança de uma assinatura ativa: as próximas também usam os novos dados.
+    if (existing.recurrenceId) {
+      await db.recurrence.updateMany({
+        where: { id: existing.recurrenceId, active: true },
+        data: {
+          description: base.description,
+          amountCents: data.amount,
+          categoryId,
+          memberId,
+          notes: base.notes,
+          ...(card ? { cardId: card.id } : {}),
+        },
+      });
+    }
+
     await db.transaction.update({
       where: { id },
       data: {
@@ -133,6 +151,22 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
 
   const blocked = await lockedReason({ accounts: [accountId], cards: [card?.id] });
   if (blocked) return fail(blocked);
+
+  if (card && subscription) {
+    await db.recurrence.create({
+      data: {
+        ...base,
+        spaceId: ctx.spaceId,
+        amountCents: data.amount,
+        cardId: card.id,
+        startDate: dateFromISO(data.date),
+        createdById: ctx.user.id,
+      },
+    });
+    await syncRecurrences(ctx.spaceId);
+    revalidateAll();
+    return ok("Assinatura criada: a cobrança entra na fatura todo mês.");
+  }
 
   if (card && data.installments > 1) {
     const groupId = randomUUID();
@@ -248,4 +282,15 @@ export async function saveTransferAction(_prev: ActionResult, formData: FormData
   });
   revalidateAll();
   return ok("Transferência registrada.");
+}
+
+/** Cancela uma assinatura no cartão: as cobranças já lançadas continuam no histórico. */
+export async function cancelRecurrenceAction(id: string): Promise<ActionResult> {
+  const ctx = await getContext();
+  const rec = await db.recurrence.findFirst({ where: { id, spaceId: ctx.spaceId } });
+  if (!rec) return fail("Assinatura não encontrada.");
+  if (!canModify(ctx, rec.createdById)) return fail("Apenas o host ou quem criou pode cancelar esta assinatura.");
+  if (rec.active) await db.recurrence.update({ where: { id }, data: { active: false, canceledAt: new Date() } });
+  revalidateAll();
+  return ok("Assinatura cancelada. Os próximos meses não serão lançados.");
 }

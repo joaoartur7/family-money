@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ArrowLeftRight, CheckCircle2, CircleDashed, CreditCard, Loader2, Pencil, Trash2 } from "lucide-react";
-import { deleteTransactionAction, togglePaidAction } from "@/actions/transactions";
+import { ArrowLeftRight, CheckCircle2, CircleDashed, CreditCard, Loader2, Pencil, Repeat, Trash2, XCircle } from "lucide-react";
+import { cancelRecurrenceAction, deleteTransactionAction, togglePaidAction } from "@/actions/transactions";
 import { CategoryIcon } from "@/components/category-icon";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,18 @@ export function TransactionList({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [canceling, setCanceling] = useState<TxItem | null>(null);
+
+  function confirmCancel() {
+    const id = canceling?.recurrence?.id;
+    if (!id) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await cancelRecurrenceAction(id);
+      if (res && !res.ok) return setError(res.error ?? "Erro ao cancelar.");
+      setCanceling(null);
+    });
+  }
 
   function togglePaid(item: TxItem) {
     setBusyId(item.id);
@@ -108,6 +120,12 @@ export function TransactionList({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="truncate text-[14px] font-medium text-fg">{item.description}</span>
+                        {item.recurrence?.active ? (
+                          <Badge tone="primary">
+                            <Repeat />
+                            Assinatura
+                          </Badge>
+                        ) : null}
                         {item.installmentTotal ? (
                           <Badge className="tabular">
                             {item.installmentNumber}/{item.installmentTotal}
@@ -181,7 +199,13 @@ export function TransactionList({
                               hidden: isTransfer || item.source?.kind === "card" || item.locked,
                             },
                             {
-                              label: item.installmentGroupId ? "Excluir esta parcela" : "Excluir",
+                              label: "Cancelar assinatura",
+                              icon: <XCircle />,
+                              onSelect: () => setCanceling(item),
+                              hidden: !item.canEdit || !item.recurrence?.active,
+                            },
+                            {
+                              label: item.installmentGroupId ? "Excluir esta parcela" : item.recurrence ? "Excluir esta cobrança" : "Excluir",
                               icon: <Trash2 />,
                               danger: true,
                               onSelect: () => setDeleting({ item, scope: "one" }),
@@ -235,6 +259,7 @@ export function TransactionList({
                 </>
               )}{" "}
               Essa ação não pode ser desfeita.
+              {deleting.item.recurrence?.active ? " As próximas cobranças da assinatura continuam; para pará-las, use “Cancelar assinatura”." : ""}
             </p>
             <FormError>{error}</FormError>
             <div className="flex justify-end gap-2">
@@ -244,6 +269,27 @@ export function TransactionList({
               <Button variant="danger" onClick={confirmDelete} disabled={pending}>
                 {pending ? <Loader2 className="animate-spin" /> : null}
                 Excluir
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal open={!!canceling} onClose={() => setCanceling(null)} title="Cancelar assinatura" size="sm">
+        {canceling ? (
+          <div className="space-y-4">
+            <p className="text-sm text-muted">
+              As próximas cobranças de <strong className="text-fg">{canceling.description}</strong> não serão mais lançadas no
+              cartão. As que já entraram nas faturas continuam no histórico.
+            </p>
+            <FormError>{error}</FormError>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setCanceling(null)} disabled={pending}>
+                Voltar
+              </Button>
+              <Button variant="danger" onClick={confirmCancel} disabled={pending}>
+                {pending ? <Loader2 className="animate-spin" /> : null}
+                Cancelar assinatura
               </Button>
             </div>
           </div>

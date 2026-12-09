@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Plus, ReceiptText, Wallet } from "lucide-react";
+import { ArrowLeft, Plus, ReceiptText, Repeat, Wallet } from "lucide-react";
 import { canModify, getContext } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getCardsSummary, transactionInclude } from "@/lib/finance";
@@ -17,7 +17,7 @@ import { MonthSwitcher } from "@/components/ui/month-switcher";
 import { CreditCardVisual } from "@/components/cards/credit-card-visual";
 import { InvoiceStatusBadge } from "@/components/cards/invoice-status";
 import { PayInvoiceDialog } from "@/components/cards/card-forms";
-import { CardActions, DeletePaymentButton } from "@/components/cards/card-actions";
+import { CancelRecurrenceButton, CardActions, DeletePaymentButton } from "@/components/cards/card-actions";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
 import { TransactionList } from "@/components/transactions/transaction-list";
 import { LockedBadge, UpgradeNotice } from "@/components/billing/plan-limits";
@@ -37,7 +37,7 @@ export default async function CardDetailPage({ params, searchParams }: PageProps
   const month = isValidMonth(requested) ? requested : (card.due?.month ?? card.current.month);
   const invoice = card.invoiceFor(month);
 
-  const [purchases, payments] = await Promise.all([
+  const [purchases, payments, subscriptions] = await Promise.all([
     db.transaction.findMany({
       where: { spaceId: ctx.spaceId, cardId: card.id, invoiceMonth: month, type: "EXPENSE" },
       include: transactionInclude,
@@ -47,6 +47,10 @@ export default async function CardDetailPage({ params, searchParams }: PageProps
       where: { spaceId: ctx.spaceId, cardId: card.id, month },
       include: { account: { select: { name: true } } },
       orderBy: { date: "desc" },
+    }),
+    db.recurrence.findMany({
+      where: { spaceId: ctx.spaceId, cardId: card.id, active: true },
+      orderBy: { createdAt: "asc" },
     }),
   ]);
 
@@ -180,6 +184,30 @@ export default async function CardDetailPage({ params, searchParams }: PageProps
               )}
             </div>
           </Card>
+
+          {subscriptions.length ? (
+            <Card className="overflow-hidden">
+              <CardHeader
+                title="Assinaturas neste cartão"
+                description={`${formatBRL(subscriptions.reduce((s, r) => s + r.amountCents, 0))} por mês`}
+              />
+              <ul className="mt-3 divide-y divide-border">
+                {subscriptions.map((r) => (
+                  <li key={r.id} className="flex items-center gap-3 px-5 py-3">
+                    <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                      <Repeat className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{r.description}</p>
+                      <p className="text-[12px] text-muted">Todo dia {r.startDate.getUTCDate()} · desde {formatDate(r.startDate)}</p>
+                    </div>
+                    <span className="tabular text-sm font-semibold">{formatBRL(r.amountCents)}</span>
+                    {canModify(ctx, r.createdById) ? <CancelRecurrenceButton id={r.id} name={r.description} /> : null}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
 
           {payments.length ? (
             <Card className="overflow-hidden">

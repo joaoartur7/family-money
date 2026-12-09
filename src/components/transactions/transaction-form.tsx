@@ -28,6 +28,8 @@ export type TransactionInitial = {
   notes: string | null;
   installmentNumber: number | null;
   installmentTotal: number | null;
+  /** Cobrança de uma assinatura ativa no cartão. */
+  recurring?: boolean;
 };
 
 function localToday() {
@@ -67,7 +69,9 @@ export function TransactionForm({
   const [paid, setPaid] = useState(initial?.paid ?? true);
   const [paidTouched, setPaidTouched] = useState(editing);
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
-  const [installments, setInstallments] = useState(1);
+  // Número de parcelas, ou "assinatura" (repete todo mês até cancelar).
+  const [installments, setInstallments] = useState<number | "assinatura">(1);
+  const subscription = installments === "assinatura";
   const [amountText, setAmountText] = useState("");
   const [showNotes, setShowNotes] = useState(!!initial?.notes);
 
@@ -81,8 +85,8 @@ export function TransactionForm({
     if (!card || !date) return null;
     const invoice = invoiceMonthFor(date, card.closingDay, card.dueDay);
     const cents = parseMoneyToCents(amountText);
-    const parts = cents && installments > 1 ? splitInstallments(cents, installments) : null;
-    return { invoice, parts };
+    const parts = cents && typeof installments === "number" && installments > 1 ? splitInstallments(cents, installments) : null;
+    return { invoice, parts, cents };
   }, [card, date, amountText, installments]);
 
   const noSources = options.accounts.length === 0 && (!isExpense || options.cards.length === 0);
@@ -219,20 +223,27 @@ export function TransactionForm({
             id="tx-installments"
             name="installments"
             value={installments}
-            onChange={(e) => setInstallments(Number(e.target.value))}
+            onChange={(e) => setInstallments(e.target.value === "assinatura" ? "assinatura" : Number(e.target.value))}
           >
             {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>
                 {n === 1 ? "À vista (1x)" : `${n}x`}
               </option>
             ))}
+            <option value="assinatura">Assinatura (todo mês)</option>
           </Select>
         </Field>
       ) : null}
 
       {isCard && preview ? (
         <div className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-[12px] text-muted">
-          {preview.parts ? (
+          {subscription ? (
+            <>
+              {preview.cents ? <strong className="text-fg">{formatBRL(preview.cents)}</strong> : "O valor"} todo mês no cartão, a
+              partir da fatura de <strong className="text-fg">{monthLabel(preview.invoice)}</strong>, até você cancelar a
+              assinatura.
+            </>
+          ) : preview.parts ? (
             <>
               {preview.parts.length}x de <strong className="text-fg">{formatBRL(preview.parts[1] ?? preview.parts[0])}</strong>
               {preview.parts[0] !== preview.parts[1] ? <> (1ª de {formatBRL(preview.parts[0])})</> : null}, a partir da fatura de{" "}
@@ -278,6 +289,12 @@ export function TransactionForm({
           + Adicionar observação
         </button>
       )}
+
+      {editing && initial?.recurring ? (
+        <p className="text-[12px] text-muted">
+          Esta compra é uma assinatura: as próximas cobranças também vão usar estes dados.
+        </p>
+      ) : null}
 
       {editing && initial?.installmentTotal ? (
         <p className="text-[12px] text-muted">

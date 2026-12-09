@@ -31,6 +31,8 @@ export function serializeTransactions(rows: TransactionRow[], ctx: AppContext, l
       installmentGroupId: t.installmentGroupId,
       installmentNumber: t.installmentNumber,
       installmentTotal: t.installmentTotal,
+      /** Cobrança de uma assinatura no cartão. */
+      recurrence: t.recurrence ? { id: t.recurrence.id, active: t.recurrence.active } : null,
       locked,
       canEdit: canModify(ctx, t.createdById) && !locked,
       initial:
@@ -50,6 +52,7 @@ export function serializeTransactions(rows: TransactionRow[], ctx: AppContext, l
               notes: t.notes,
               installmentNumber: t.installmentNumber,
               installmentTotal: t.installmentTotal,
+              recurring: Boolean(t.recurrence?.active),
             },
     };
   });

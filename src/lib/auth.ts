@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { readSession, SPACE_COOKIE } from "@/lib/session";
 import { billingMode } from "@/lib/billing/config";
 import { resolveAccess } from "@/lib/billing/access";
+import { syncRecurrences } from "@/lib/recurrences";
 
 /** Usuário logado (ou null). Deduplicado por requisição. */
 export const getCurrentUser = cache(async () => {
@@ -74,6 +75,13 @@ async function loadContext() {
     available.find((m) => m.space.type === "PERSONAL") ??
     available[0];
   if (!active) return null;
+
+  // Lança as cobranças do mês das assinaturas no cartão antes de qualquer leitura.
+  try {
+    await syncRecurrences(active.spaceId);
+  } catch (error) {
+    console.error("[assinaturas] falha ao lançar cobranças", error);
+  }
 
   const members = await db.membership.findMany({
     where: { spaceId: active.spaceId },
