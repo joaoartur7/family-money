@@ -7,6 +7,7 @@ import { canModify, getContext } from "@/lib/auth";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { MAX_CENTS, parseMoneyToCents } from "@/lib/money";
 import { dateFromISO, isValidISODate, isValidMonth } from "@/lib/dates";
+import { atLimit, getPlanLimits, limitReachedMessage, lockedReason } from "@/lib/limits";
 
 const day = z.coerce.number().int().min(1, { error: "Dia entre 1 e 31." }).max(31, { error: "Dia entre 1 e 31." });
 
@@ -51,6 +52,8 @@ export async function saveCardAction(_prev: ActionResult, formData: FormData): P
   if (d.paymentAccountId) {
     const acc = await db.account.findFirst({ where: { id: d.paymentAccountId, spaceId: ctx.spaceId }, select: { id: true } });
     paymentAccountId = acc?.id ?? null;
+    const blocked = await lockedReason({ accounts: [paymentAccountId] });
+    if (blocked) return fail(blocked);
   }
   const holderId = d.holderId && ctx.members.some((m) => m.id === d.holderId) ? d.holderId : null;
 
@@ -69,8 +72,11 @@ export async function saveCardAction(_prev: ActionResult, formData: FormData): P
     const card = await db.creditCard.findFirst({ where: { id, spaceId: ctx.spaceId } });
     if (!card) return fail("Cartão não encontrado.");
     if (!canModify(ctx, card.createdById)) return fail("Apenas o host ou quem criou pode editar este cartão.");
+    const blocked = await lockedReason({ cards: [id] });
+    if (blocked) return fail(blocked);
     await db.creditCard.update({ where: { id }, data });
   } else {
+    if (atLimit(await getPlanLimits(), "cards")) return fail(limitReachedMessage("cards"));
     await db.creditCard.create({ data: { ...data, spaceId: ctx.spaceId, createdById: ctx.user.id } });
   }
   revalidatePath("/", "layout");
@@ -118,6 +124,8 @@ export async function payInvoiceAction(_prev: ActionResult, formData: FormData):
     db.account.findFirst({ where: { id: d.accountId, spaceId: ctx.spaceId }, select: { id: true } }),
   ]);
   if (!card || !account) return fail("Cartão ou conta inválidos.");
+  const blocked = await lockedReason({ cards: [card.id], accounts: [account.id] });
+  if (blocked) return fail(blocked);
 
   await db.invoicePayment.create({
     data: {
@@ -139,6 +147,8 @@ export async function deleteInvoicePaymentAction(id: string): Promise<ActionResu
   const payment = await db.invoicePayment.findFirst({ where: { id, spaceId: ctx.spaceId } });
   if (!payment) return fail("Pagamento não encontrado.");
   if (!canModify(ctx, payment.createdById)) return fail("Sem permissão para excluir este pagamento.");
+  const blocked = await lockedReason({ cards: [payment.cardId], accounts: [payment.accountId] });
+  if (blocked) return fail(blocked);
   await db.invoicePayment.delete({ where: { id } });
   revalidatePath("/", "layout");
   return ok();

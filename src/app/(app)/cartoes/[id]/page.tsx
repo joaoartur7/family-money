@@ -6,6 +6,7 @@ import { canModify, getContext } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getCardsSummary, transactionInclude } from "@/lib/finance";
 import { getFormOptions } from "@/lib/options";
+import { getPlanLimits, isLocked, lockedMessage } from "@/lib/limits";
 import { serializeTransactions } from "@/lib/serialize";
 import { formatBRL } from "@/lib/money";
 import { formatDate, isValidMonth, monthLabel } from "@/lib/dates";
@@ -19,6 +20,7 @@ import { PayInvoiceDialog } from "@/components/cards/card-forms";
 import { CardActions, DeletePaymentButton } from "@/components/cards/card-actions";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
 import { TransactionList } from "@/components/transactions/transaction-list";
+import { LockedBadge, UpgradeNotice } from "@/components/billing/plan-limits";
 
 export const metadata: Metadata = { title: "Fatura do cartão" };
 
@@ -26,9 +28,10 @@ export default async function CardDetailPage({ params, searchParams }: PageProps
   const { id } = await params;
   const sp = await searchParams;
   const ctx = await getContext();
-  const [cards, options] = await Promise.all([getCardsSummary(ctx.spaceId), getFormOptions(ctx)]);
+  const [cards, options, limits] = await Promise.all([getCardsSummary(ctx.spaceId), getFormOptions(ctx), getPlanLimits()]);
   const card = cards.find((c) => c.id === id);
   if (!card) notFound();
+  const locked = isLocked(limits, "cards", card.id);
 
   const requested = Array.isArray(sp.fatura) ? sp.fatura[0] : sp.fatura;
   const month = isValidMonth(requested) ? requested : (card.due?.month ?? card.current.month);
@@ -62,17 +65,21 @@ export default async function CardDetailPage({ params, searchParams }: PageProps
         actions={
           <>
             <MonthSwitcher month={month} param="fatura" />
-            <TransactionDialog
-              type="EXPENSE"
-              options={options}
-              defaultSource={`card:${card.id}`}
-              trigger={
-                <Button>
-                  <Plus />
-                  Nova compra
-                </Button>
-              }
-            />
+            {locked ? (
+              <LockedBadge label="Bloqueado" />
+            ) : (
+              <TransactionDialog
+                type="EXPENSE"
+                options={options}
+                defaultSource={`card:${card.id}`}
+                trigger={
+                  <Button>
+                    <Plus />
+                    Nova compra
+                  </Button>
+                }
+              />
+            )}
             {canModify(ctx, card.createdById) ? (
               <CardActions
                 card={{
@@ -90,11 +97,14 @@ export default async function CardDetailPage({ params, searchParams }: PageProps
                 members={members}
                 isFamily={ctx.isFamily}
                 redirectOnDelete="/cartoes"
+                locked={locked}
               />
             ) : null}
           </>
         }
       />
+
+      {locked ? <UpgradeNotice className="mb-6">{lockedMessage("cards")}</UpgradeNotice> : null}
 
       <div className="grid items-start gap-6 lg:grid-cols-[340px_1fr]">
         <div className="space-y-6">
@@ -123,7 +133,7 @@ export default async function CardDetailPage({ params, searchParams }: PageProps
                 <dd className="tabular font-semibold">{formatBRL(invoice.remainingCents)}</dd>
               </div>
             </dl>
-            {invoice.remainingCents > 0 ? (
+            {invoice.remainingCents > 0 && !locked ? (
               <PayInvoiceDialog
                 trigger={
                   <Button className="mt-5 w-full">
@@ -164,7 +174,7 @@ export default async function CardDetailPage({ params, searchParams }: PageProps
             <CardHeader title="Compras da fatura" description={`${purchases.length} lançamento(s)`} />
             <div className="mt-4">
               {purchases.length ? (
-                <TransactionList items={serializeTransactions(purchases, ctx)} options={options} showMember={ctx.isFamily} />
+                <TransactionList items={serializeTransactions(purchases, ctx, limits)} options={options} showMember={ctx.isFamily} />
               ) : (
                 <EmptyState icon={<ReceiptText />} title="Nenhuma compra nesta fatura" description="Compras feitas no cartão aparecem aqui." />
               )}
@@ -185,7 +195,7 @@ export default async function CardDetailPage({ params, searchParams }: PageProps
                       <p className="text-[12px] text-muted">{formatDate(p.date)}</p>
                     </div>
                     <span className="tabular text-sm font-semibold">{formatBRL(p.amountCents)}</span>
-                    {canModify(ctx, p.createdById) ? <DeletePaymentButton id={p.id} /> : null}
+                    {canModify(ctx, p.createdById) && !locked ? <DeletePaymentButton id={p.id} /> : null}
                   </li>
                 ))}
               </ul>

@@ -16,6 +16,12 @@ const TYPE_LABEL = { INCOME: "Receita", EXPENSE: "Despesa", TRANSFER: "Transfer�
 export async function GET(request: NextRequest) {
   if (!(await getCurrentUser())) return new Response("Não autorizado", { status: 401 });
   const ctx = await getContext();
+  if (!ctx.premium) {
+    return new Response("A exportação em CSV faz parte do Premium. Assine em /plano.", {
+      status: 403,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
 
   const sp = request.nextUrl.searchParams;
   const from = isValidMonth(sp.get("de")) ? sp.get("de")! : currentMonth();

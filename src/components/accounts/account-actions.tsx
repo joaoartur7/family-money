@@ -5,14 +5,24 @@ import { Archive, ArchiveRestore, Loader2, Pencil, Trash2 } from "lucide-react";
 import { deleteAccountAction, toggleArchiveAccountAction } from "@/actions/accounts";
 import { RowMenu } from "@/components/ui/row-menu";
 import { Modal } from "@/components/ui/modal";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { FormError } from "@/components/ui/field";
 import { AccountForm, type AccountInitial } from "@/components/accounts/account-forms";
 
-export function AccountActions({ account, archived }: { account: AccountInitial; archived: boolean }) {
+export function AccountActions({
+  account,
+  archived,
+  locked = false,
+}: {
+  account: AccountInitial;
+  archived: boolean;
+  /** Além do limite do plano Grátis: dá para arquivar ou excluir, não editar. */
+  locked?: boolean;
+}) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   return (
@@ -22,11 +32,15 @@ export function AccountActions({ account, archived }: { account: AccountInitial;
       ) : (
         <RowMenu
           items={[
-            { label: "Editar", icon: <Pencil />, onSelect: () => setEditing(true) },
+            { label: "Editar", icon: <Pencil />, onSelect: () => setEditing(true), hidden: locked },
             {
               label: archived ? "Reativar" : "Arquivar",
               icon: archived ? <ArchiveRestore /> : <Archive />,
-              onSelect: () => startTransition(async () => void (await toggleArchiveAccountAction(account.id))),
+              onSelect: () =>
+                startTransition(async () => {
+                  const res = await toggleArchiveAccountAction(account.id);
+                  if (res && !res.ok) setNotice(res.error ?? "Não foi possível alterar a conta.");
+                }),
             },
             { label: "Excluir", icon: <Trash2 />, danger: true, onSelect: () => setDeleting(true) },
           ]}
@@ -34,6 +48,17 @@ export function AccountActions({ account, archived }: { account: AccountInitial;
       )}
       <Modal open={editing} onClose={() => setEditing(false)} title="Editar conta">
         <AccountForm initial={account} onDone={() => setEditing(false)} />
+      </Modal>
+      <Modal open={notice !== null} onClose={() => setNotice(null)} title="Não deu para reativar" size="sm">
+        <div className="space-y-4">
+          <p className="text-sm text-muted">{notice}</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setNotice(null)}>
+              Fechar
+            </Button>
+            <ButtonLink href="/plano">Ver o Premium</ButtonLink>
+          </div>
+        </div>
       </Modal>
       <Modal open={deleting} onClose={() => setDeleting(false)} title="Excluir conta" size="sm">
         <div className="space-y-4">

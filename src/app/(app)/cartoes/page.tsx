@@ -4,6 +4,7 @@ import { ChevronRight, CreditCard, Plus, TriangleAlert } from "lucide-react";
 import { canModify, getContext } from "@/lib/auth";
 import { getCardsSummary } from "@/lib/finance";
 import { getFormOptions } from "@/lib/options";
+import { atLimit, getPlanLimits, isLocked, limitNotice } from "@/lib/limits";
 import { formatBRL } from "@/lib/money";
 import { formatDate, monthLabel } from "@/lib/dates";
 import { percent } from "@/lib/utils";
@@ -14,23 +15,34 @@ import { CreditCardVisual } from "@/components/cards/credit-card-visual";
 import { CardActions } from "@/components/cards/card-actions";
 import { CardDialog, PayInvoiceDialog } from "@/components/cards/card-forms";
 import { InvoiceStatusBadge } from "@/components/cards/invoice-status";
+import { LockedBadge, UpgradeButton, UpgradeNotice } from "@/components/billing/plan-limits";
 
 export const metadata: Metadata = { title: "Cartões" };
 
 export default async function CardsPage() {
   const ctx = await getContext();
-  const [cards, options] = await Promise.all([getCardsSummary(ctx.spaceId), getFormOptions(ctx)]);
+  const [cards, options, limits] = await Promise.all([getCardsSummary(ctx.spaceId), getFormOptions(ctx), getPlanLimits()]);
+  const notice = limitNotice(limits, "cards", ctx.usableSpaceIds.length > 1);
   const accounts = options.accounts.map((a) => ({ id: a.id, name: a.name }));
   const members = options.members.map((m) => ({ id: m.id, name: m.name }));
 
   const totalLimit = cards.reduce((s, c) => s + c.limitCents, 0);
   const totalUsed = cards.reduce((s, c) => s + c.usedCents, 0);
 
-  const newCard = (
-    <Button>
-      <Plus />
-      Novo cartão
-    </Button>
+  const newCard = atLimit(limits, "cards") ? (
+    <UpgradeButton label="Novo cartão" />
+  ) : (
+    <CardDialog
+      trigger={
+        <Button>
+          <Plus />
+          Novo cartão
+        </Button>
+      }
+      accounts={accounts}
+      members={members}
+      isFamily={ctx.isFamily}
+    />
   );
 
   return (
@@ -38,8 +50,10 @@ export default async function CardsPage() {
       <PageHeader
         title="Cartões de crédito"
         description="Faturas, limites e vencimentos sob controle."
-        actions={<CardDialog trigger={newCard} accounts={accounts} members={members} isFamily={ctx.isFamily} />}
+        actions={newCard}
       />
+
+      {notice ? <UpgradeNotice className="mb-6">{notice}</UpgradeNotice> : null}
 
       {cards.length === 0 ? (
         <Card>
@@ -47,7 +61,7 @@ export default async function CardsPage() {
             icon={<CreditCard />}
             title="Nenhum cartão cadastrado"
             description="Adicione seus cartões para acompanhar faturas, parcelas e o limite disponível."
-            action={<CardDialog trigger={newCard} accounts={accounts} members={members} isFamily={ctx.isFamily} />}
+            action={newCard}
           />
         </Card>
       ) : (
@@ -76,10 +90,12 @@ export default async function CardsPage() {
             {cards.map((card) => {
               const usedPct = percent(card.usedCents, card.limitCents);
               const attention = card.due;
+              const locked = isLocked(limits, "cards", card.id);
               return (
                 <Card key={card.id} className="flex flex-col p-5">
-                  <div className="mb-4 flex items-center justify-between">
-                    <span className="text-[13px] text-muted">
+                  <div className="mb-4 flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-[13px] text-muted">
+                      {locked ? <LockedBadge label="Bloqueado" /> : null}
                       Fecha dia {card.closingDay} · vence dia {card.dueDay}
                     </span>
                     {canModify(ctx, card.createdById) ? (
@@ -98,6 +114,7 @@ export default async function CardsPage() {
                         accounts={accounts}
                         members={members}
                         isFamily={ctx.isFamily}
+                        locked={locked}
                       />
                     ) : null}
                   </div>
@@ -136,14 +153,16 @@ export default async function CardsPage() {
                           </p>
                         </div>
                       </div>
-                      <PayInvoiceDialog
-                        trigger={<Button size="sm">Pagar</Button>}
-                        cardId={card.id}
-                        month={attention.month}
-                        remainingCents={attention.remainingCents}
-                        accounts={accounts}
-                        defaultAccountId={card.paymentAccountId}
-                      />
+                      {locked ? null : (
+                        <PayInvoiceDialog
+                          trigger={<Button size="sm">Pagar</Button>}
+                          cardId={card.id}
+                          month={attention.month}
+                          remainingCents={attention.remainingCents}
+                          accounts={accounts}
+                          defaultAccountId={card.paymentAccountId}
+                        />
+                      )}
                     </div>
                   ) : null}
 

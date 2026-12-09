@@ -84,14 +84,22 @@ O Family Money já vem pronto para cobrar uma assinatura **por família**:
 
 | | Grátis | Premium |
 |---|---|---|
-| Espaço Pessoal completo | ✓ | ✓ |
+| Lançamentos, faturas e orçamento | ✓ sem limite | ✓ sem limite |
+| Contas ativas (arquivadas não contam) | até 2 | ilimitadas |
+| Cartões de crédito | 1 | ilimitados |
+| Metas | 1 | ilimitadas |
+| Relatórios | últimos 3 meses | completos |
+| Exportação em CSV | — | ✓ |
 | Família com membros convidados | só o host | ✓ ilimitados |
 | Preço | R$ 0 | R$ 14,90/mês ou R$ 149,00/ano, pago só pelo host |
 
+- **Os limites do Grátis somam todos os espaços da pessoa** (o Pessoal e as famílias sem Premium de que ela é host). Quem está numa família Premium (host ou membro) fica sem limites em tudo, inclusive no próprio espaço Pessoal.
+- **O que passar do limite fica bloqueado, não é apagado:** os itens mais antigos continuam liberados e os demais ficam só para consulta (sem editar nem lançar), até a pessoa assinar ou arquivar/excluir o excesso. Os valores ficam em `FREE_LIMITS`, em `src/lib/billing/plans.ts`, e as regras em `src/lib/limits.ts`.
+
 - **Cartão de crédito, Apple Pay e Google Pay:** assinatura que renova sozinha (mensal ou anual). O host troca o cartão, muda o plano e cancela em **Plano → Gerenciar assinatura** (portal da Stripe).
 - **Pix:** paga 1 mês ou 1 ano de uma vez, sem renovação automática. Um novo Pix soma tempo ao que ainda resta. Quem pagou com Pix e depois assina com cartão só começa a ser cobrado quando o período pago acaba.
-- **Quando o Premium acaba**, nada é apagado: o host continua usando a família, os outros membros ficam bloqueados e os convites param até a renovação.
-- **Enquanto `STRIPE_SECRET_KEY` não estiver configurada, a cobrança fica desligada** e tudo continua liberado, como antes.
+- **Quando o Premium acaba**, nada é apagado: o host continua usando a família, os outros membros ficam bloqueados e os convites param até a renovação. Todos voltam aos limites do Grátis.
+- **Enquanto `STRIPE_SECRET_KEY` não estiver configurada, a cobrança fica desligada** e tudo continua liberado, sem limites.
 
 ### Antes de começar
 

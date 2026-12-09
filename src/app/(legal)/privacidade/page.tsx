@@ -184,7 +184,8 @@ export default function PrivacyPage() {
           alterados em Configurações, e os lançamentos podem ser editados ou excluídos a qualquer momento.
         </li>
         <li>
-          <strong>Exportar:</strong> em Relatórios, o botão “Exportar CSV” baixa seus lançamentos numa planilha.
+          <strong>Exportar:</strong> no Premium, o botão “Exportar CSV”, em Relatórios, baixa seus lançamentos numa
+          planilha. No plano Grátis, peça uma cópia dos seus dados pelo contato da seção 1: ela é enviada sem custo.
         </li>
         <li>
           <strong>Excluir:</strong> em Configurações, use “Excluir minha conta”. Como membro, você também pode sair de

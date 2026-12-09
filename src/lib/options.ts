@@ -1,9 +1,10 @@
 import { db } from "@/lib/db";
 import type { AppContext } from "@/lib/auth";
+import { getPlanLimits, isLocked } from "@/lib/limits";
 
 /** Dados serializáveis usados pelos formulários (selects de conta, cartão, categoria, membro). */
 export async function getFormOptions(ctx: AppContext) {
-  const [categories, accounts, cards] = await Promise.all([
+  const [categories, allAccounts, allCards, limits] = await Promise.all([
     db.category.findMany({
       where: { spaceId: ctx.spaceId },
       select: { id: true, name: true, icon: true, color: true, kind: true },
@@ -19,7 +20,11 @@ export async function getFormOptions(ctx: AppContext) {
       select: { id: true, name: true, color: true, closingDay: true, dueDay: true },
       orderBy: { createdAt: "asc" },
     }),
+    getPlanLimits(),
   ]);
+  // Contas e cartões bloqueados pelo plano Grátis não aparecem para novos lançamentos.
+  const accounts = allAccounts.filter((a) => !isLocked(limits, "accounts", a.id));
+  const cards = allCards.filter((c) => !isLocked(limits, "cards", c.id));
   // "Outros"/"Outras receitas" por último.
   categories.sort((a, b) => {
     const ao = /^outr/i.test(a.name) ? 1 : 0;

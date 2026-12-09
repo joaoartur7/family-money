@@ -178,7 +178,7 @@ export function TransactionList({
                               label: item.paid ? (isIncome ? "Marcar como a receber" : "Marcar como a pagar") : isIncome ? "Marcar como recebido" : "Marcar como pago",
                               icon: item.paid ? <CircleDashed /> : <CheckCircle2 />,
                               onSelect: () => togglePaid(item),
-                              hidden: isTransfer || item.source?.kind === "card",
+                              hidden: isTransfer || item.source?.kind === "card" || item.locked,
                             },
                             {
                               label: item.installmentGroupId ? "Excluir esta parcela" : "Excluir",

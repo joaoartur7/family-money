@@ -3,6 +3,7 @@ import { ArrowLeftRight, Banknote, Building2, Landmark, LineChart, PiggyBank, Pl
 import { canModify, getContext } from "@/lib/auth";
 import { getAccountsWithBalances, getCardsSummary, listTransactions } from "@/lib/finance";
 import { getFormOptions } from "@/lib/options";
+import { atLimit, getPlanLimits, isLocked, limitNotice } from "@/lib/limits";
 import { serializeTransactions } from "@/lib/serialize";
 import { ACCOUNT_TYPE_LABEL } from "@/lib/defaults";
 import { formatBRL } from "@/lib/money";
@@ -12,6 +13,7 @@ import { Badge, EmptyState, PageHeader } from "@/components/ui/misc";
 import { StatCard } from "@/components/ui/stat-card";
 import { AccountDialog, TransferDialog } from "@/components/accounts/account-forms";
 import { AccountActions } from "@/components/accounts/account-actions";
+import { LockedBadge, UpgradeButton, UpgradeNotice } from "@/components/billing/plan-limits";
 import { TransactionList } from "@/components/transactions/transaction-list";
 import { cn } from "@/lib/utils";
 
@@ -27,12 +29,14 @@ const TYPE_ICON = {
 
 export default async function AccountsPage() {
   const ctx = await getContext();
-  const [accounts, cards, transfers, options] = await Promise.all([
+  const [accounts, cards, transfers, options, limits] = await Promise.all([
     getAccountsWithBalances(ctx.spaceId),
     getCardsSummary(ctx.spaceId),
     listTransactions(ctx.spaceId, { type: "TRANSFER", take: 8 }),
     getFormOptions(ctx),
+    getPlanLimits(),
   ]);
+  const notice = limitNotice(limits, "accounts", ctx.usableSpaceIds.length > 1);
 
   const active = accounts.filter((a) => !a.archived);
   const archived = accounts.filter((a) => a.archived);
@@ -41,11 +45,17 @@ export default async function AccountsPage() {
   const cardDebt = cards.reduce((s, c) => s + c.usedCents, 0);
   const netWorth = liquid + invested - cardDebt;
 
-  const newAccount = (
-    <Button>
-      <Plus />
-      Nova conta
-    </Button>
+  const newAccount = atLimit(limits, "accounts") ? (
+    <UpgradeButton label="Nova conta" />
+  ) : (
+    <AccountDialog
+      trigger={
+        <Button>
+          <Plus />
+          Nova conta
+        </Button>
+      }
+    />
   );
 
   return (
@@ -56,7 +66,7 @@ export default async function AccountsPage() {
         actions={
           <>
             <TransferDialog
-              accounts={active.map((a) => ({ id: a.id, name: a.name }))}
+              accounts={options.accounts.map((a) => ({ id: a.id, name: a.name }))}
               trigger={
                 <Button variant="outline">
                   <ArrowLeftRight />
@@ -64,10 +74,12 @@ export default async function AccountsPage() {
                 </Button>
               }
             />
-            <AccountDialog trigger={newAccount} />
+            {newAccount}
           </>
         }
       />
+
+      {notice ? <UpgradeNotice className="mb-6">{notice}</UpgradeNotice> : null}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Saldo em contas" value={formatBRL(liquid)} icon={<Banknote />} accent="primary" hint="Corrente, poupança e carteira" />
@@ -86,15 +98,16 @@ export default async function AccountsPage() {
             icon={<Landmark />}
             title="Nenhuma conta cadastrada"
             description="Cadastre suas contas para acompanhar saldos e registrar receitas e despesas."
-            action={<AccountDialog trigger={newAccount} />}
+            action={newAccount}
           />
         </Card>
       ) : (
         <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {active.map((a) => {
             const Icon = TYPE_ICON[a.type];
+            const locked = isLocked(limits, "accounts", a.id);
             return (
-              <Card key={a.id} className="relative overflow-hidden p-5">
+              <Card key={a.id} className={cn("relative overflow-hidden p-5", locked && "bg-surface-2/60")}>
                 <div className="absolute inset-x-0 top-0 h-1" style={{ background: a.color }} />
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
@@ -105,7 +118,10 @@ export default async function AccountsPage() {
                       <Icon className="size-[18px]" />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-[15px] font-semibold text-fg">{a.name}</p>
+                      <p className="flex items-center gap-2 text-[15px] font-semibold text-fg">
+                        <span className="truncate">{a.name}</span>
+                        {locked ? <LockedBadge /> : null}
+                      </p>
                       <p className="truncate text-[12px] text-muted">
                         {ACCOUNT_TYPE_LABEL[a.type]}
                         {a.institution ? ` · ${a.institution}` : ""}
@@ -115,6 +131,7 @@ export default async function AccountsPage() {
                   {canModify(ctx, a.createdById) ? (
                     <AccountActions
                       archived={false}
+                      locked={locked}
                       account={{
                         id: a.id,
                         name: a.name,
@@ -141,7 +158,7 @@ export default async function AccountsPage() {
           <CardHeader title="Transferências recentes" description="Movimentações entre suas contas" />
           <div className="mt-4">
             {transfers.length ? (
-              <TransactionList items={serializeTransactions(transfers, ctx)} options={options} groupDates={false} compact />
+              <TransactionList items={serializeTransactions(transfers, ctx, limits)} options={options} groupDates={false} compact />
             ) : (
               <p className="px-5 pb-6 text-sm text-muted">Nenhuma transferência registrada.</p>
             )}

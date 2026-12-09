@@ -7,6 +7,7 @@ import { canModify, getContext } from "@/lib/auth";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { MAX_CENTS, parseMoneyToCents } from "@/lib/money";
 import { dateFromISO, isValidISODate } from "@/lib/dates";
+import { atLimit, getPlanLimits, limitReachedMessage, lockedReason } from "@/lib/limits";
 
 const GoalSchema = z.object({
   name: z.string().trim().min(1, { error: "Dê um nome para a meta." }).max(60),
@@ -49,8 +50,11 @@ export async function saveGoalAction(_prev: ActionResult, formData: FormData): P
     const goal = await db.goal.findFirst({ where: { id, spaceId: ctx.spaceId } });
     if (!goal) return fail("Meta não encontrada.");
     if (!canModify(ctx, goal.createdById)) return fail("Apenas o host ou quem criou pode editar esta meta.");
+    const blocked = await lockedReason({ goals: [id] });
+    if (blocked) return fail(blocked);
     await db.goal.update({ where: { id }, data });
   } else {
+    if (atLimit(await getPlanLimits(), "goals")) return fail(limitReachedMessage("goals"));
     const initial = parseMoneyToCents((formData.get("initial") as string) || "");
     await db.goal.create({
       data: {
@@ -106,6 +110,8 @@ export async function addContributionAction(_prev: ActionResult, formData: FormD
   const d = parsed.data;
   const goal = await db.goal.findFirst({ where: { id: d.goalId, spaceId: ctx.spaceId }, include: { contributions: true } });
   if (!goal) return fail("Meta não encontrada.");
+  const blocked = await lockedReason({ goals: [goal.id] });
+  if (blocked) return fail(blocked);
 
   const saved = goal.contributions.reduce((s, c) => s + c.amountCents, 0);
   if (d.direction === "withdraw" && d.amount > saved) {
@@ -130,6 +136,8 @@ export async function deleteContributionAction(id: string): Promise<ActionResult
   const c = await db.goalContribution.findFirst({ where: { id, goal: { spaceId: ctx.spaceId } } });
   if (!c) return fail("Movimentação não encontrada.");
   if (!canModify(ctx, c.userId)) return fail("Sem permissão para excluir esta movimentação.");
+  const blocked = await lockedReason({ goals: [c.goalId] });
+  if (blocked) return fail(blocked);
   await db.goalContribution.delete({ where: { id } });
   revalidatePath("/", "layout");
   return ok();

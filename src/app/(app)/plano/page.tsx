@@ -4,7 +4,8 @@ import { AlertTriangle, Check, CheckCircle2, Clock, Crown, Info, QrCode, Sparkle
 import { getContext } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { billingEnabled, billingMode } from "@/lib/billing/config";
-import { FREE_FEATURES, INTERVAL_LABEL, PREMIUM, PREMIUM_FEATURES } from "@/lib/billing/plans";
+import { FREE_FEATURES, FREE_LIMITS, INTERVAL_LABEL, PREMIUM, PREMIUM_FEATURES } from "@/lib/billing/plans";
+import { getPlanLimits, type PlanLimits } from "@/lib/limits";
 import { fulfillCheckout, getFamilyAccess } from "@/lib/billing/service";
 import { stripe } from "@/lib/billing/stripe";
 import type { FamilyAccess } from "@/lib/billing/access";
@@ -12,7 +13,7 @@ import { formatInstant } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
-import { Badge, PageHeader } from "@/components/ui/misc";
+import { Badge, PageHeader, Progress } from "@/components/ui/misc";
 import { CheckoutOptions, ManageSubscriptionButton } from "@/components/billing/billing-forms";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +51,7 @@ function PlansComparison({ current, stacked }: { current: "free" | "premium" | n
           {current === "free" ? <Badge>Seu plano</Badge> : null}
         </div>
         <p className="tabular mt-2 text-2xl font-semibold tracking-tight">R$ 0</p>
-        <p className="text-[12px] text-muted">Para sempre, no espaço Pessoal</p>
+        <p className="text-[12px] text-muted">Para sempre, com limites</p>
         <ul className="mt-4 space-y-2">
           {FREE_FEATURES.map((f) => (
             <Feature key={f} muted>
@@ -81,6 +82,54 @@ function PlansComparison({ current, stacked }: { current: "free" | "premium" | n
         </ul>
       </Card>
     </div>
+  );
+}
+
+/** Quanto do plano Grátis a pessoa já usa (somando todos os seus espaços). */
+function UsageCard({ limits, multipleSpaces }: { limits: PlanLimits; multipleSpaces: boolean }) {
+  const rows = [
+    { label: "Contas ativas", usage: limits.accounts },
+    { label: "Cartões de crédito", usage: limits.cards },
+    { label: "Metas", usage: limits.goals },
+  ];
+  return (
+    <Card className="p-5">
+      <h2 className="text-[15px] font-semibold">Seu uso no plano Grátis</h2>
+      <p className="mt-1 text-[13px] text-muted">
+        {multipleSpaces ? "Somando o espaço Pessoal e as suas famílias. " : ""}O que passar do limite fica só para consulta até você
+        assinar.
+      </p>
+      <ul className="mt-4 space-y-3.5">
+        {rows.map(({ label, usage }) => {
+          const full = usage.used >= usage.limit;
+          return (
+            <li key={label}>
+              <div className="flex items-center justify-between gap-2 text-[13px]">
+                <span>{label}</span>
+                <span className={cn("tabular font-medium", full ? "text-warning" : "text-muted")}>
+                  {usage.used} de {usage.limit}
+                  {usage.locked.length ? ` · ${usage.locked.length} além do limite` : ""}
+                </span>
+              </div>
+              <Progress
+                className="mt-1.5"
+                value={(usage.used / usage.limit) * 100}
+                tone={usage.used > usage.limit ? "danger" : full ? "warning" : "primary"}
+                label={`${label}: ${usage.used} de ${usage.limit}`}
+              />
+            </li>
+          );
+        })}
+        <li className="flex items-center justify-between gap-2 text-[13px]">
+          <span>Relatórios</span>
+          <span className="text-muted">Últimos {FREE_LIMITS.reportMonths} meses</span>
+        </li>
+        <li className="flex items-center justify-between gap-2 text-[13px]">
+          <span>Exportar em CSV</span>
+          <span className="text-muted">Só no Premium</span>
+        </li>
+      </ul>
+    </Card>
   );
 }
 
@@ -195,28 +244,46 @@ export default async function PlanPage({ searchParams }: PageProps<"/plano">) {
     );
   }
 
+  const limits = await getPlanLimits();
+  const multipleSpaces = ctx.usableSpaceIds.length > 1;
+
   if (!ctx.isFamily) {
     const hostedFamilies = ctx.memberships.filter((m) => m.space.type === "FAMILY" && m.role === "HOST");
+    const premiumFamily = ctx.memberships.find((m) => m.access?.premium);
     return (
       <>
         <PageHeader
           title="Plano"
-          description="O espaço Pessoal é grátis para sempre. O Premium é por família: o host assina e todos os membros usam."
+          description="O Premium é por família: o host assina e todos os membros ficam sem limites, inclusive no espaço Pessoal."
         />
         <div className="space-y-6">
-          <PlansComparison current="free" />
-          <Card className="p-5">
-            <h2 className="text-[15px] font-semibold">Como assinar o Premium</h2>
-            <p className="mt-1 text-[13px] text-muted">
-              {hostedFamilies.length > 0
-                ? "Abra a sua família no seletor de espaços (no topo do menu) e volte a esta página para assinar."
-                : "Crie uma família (você será o host) e depois assine o Premium para convidar os membros."}
-            </p>
-            <ButtonLink href="/familia" className="mt-4">
-              <Users />
-              {hostedFamilies.length > 0 ? "Ver minhas famílias" : "Criar uma família"}
-            </ButtonLink>
-          </Card>
+          {premiumFamily ? (
+            <Card className="flex items-start gap-3 p-5">
+              <Crown className="mt-0.5 size-5 shrink-0 text-primary" />
+              <div>
+                <h2 className="text-[15px] font-semibold">Você tem o Premium</h2>
+                <p className="mt-1 text-[13px] text-muted">
+                  Pela família {premiumFamily.space.name}. Seu espaço Pessoal também fica sem limites.
+                </p>
+              </div>
+            </Card>
+          ) : null}
+          {limits.limited ? <UsageCard limits={limits} multipleSpaces={multipleSpaces} /> : null}
+          <PlansComparison current={ctx.premium ? "premium" : "free"} />
+          {premiumFamily ? null : (
+            <Card className="p-5">
+              <h2 className="text-[15px] font-semibold">Como assinar o Premium</h2>
+              <p className="mt-1 text-[13px] text-muted">
+                {hostedFamilies.length > 0
+                  ? "Abra a sua família no seletor de espaços (no topo do menu) e volte a esta página para assinar."
+                  : "Crie uma família (você será o host) e depois assine o Premium para convidar os membros."}
+              </p>
+              <ButtonLink href="/familia" className="mt-4">
+                <Users />
+                {hostedFamilies.length > 0 ? "Ver minhas famílias" : "Criar uma família"}
+              </ButtonLink>
+            </Card>
+          )}
         </div>
       </>
     );
@@ -240,6 +307,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plano">) {
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_380px]">
         <div className="space-y-6">
           <StatusCard access={access} isHost={ctx.isHost} familyName={ctx.space.name} />
+          {limits.limited ? <UsageCard limits={limits} multipleSpaces={multipleSpaces} /> : null}
 
           {showCheckout ? (
             <Card className="p-5 sm:p-6">

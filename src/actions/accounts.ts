@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { canModify, getContext } from "@/lib/auth";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { MAX_CENTS, parseMoneyToCents } from "@/lib/money";
+import { atLimit, getPlanLimits, limitReachedMessage, lockedReason } from "@/lib/limits";
 
 const AccountSchema = z.object({
   name: z.string().trim().min(1, { error: "Informe um nome." }).max(60),
@@ -47,8 +48,11 @@ export async function saveAccountAction(_prev: ActionResult, formData: FormData)
     const acc = await db.account.findFirst({ where: { id, spaceId: ctx.spaceId } });
     if (!acc) return fail("Conta não encontrada.");
     if (!canModify(ctx, acc.createdById)) return fail("Apenas o host ou quem criou pode editar esta conta.");
+    const blocked = await lockedReason({ accounts: [id] });
+    if (blocked) return fail(blocked);
     await db.account.update({ where: { id }, data });
   } else {
+    if (atLimit(await getPlanLimits(), "accounts")) return fail(limitReachedMessage("accounts"));
     await db.account.create({ data: { ...data, spaceId: ctx.spaceId, createdById: ctx.user.id } });
   }
   revalidatePath("/", "layout");
@@ -60,6 +64,8 @@ export async function toggleArchiveAccountAction(id: string): Promise<ActionResu
   const acc = await db.account.findFirst({ where: { id, spaceId: ctx.spaceId } });
   if (!acc) return fail("Conta não encontrada.");
   if (!canModify(ctx, acc.createdById)) return fail("Sem permissão para alterar esta conta.");
+  // Reativar conta como cadastrar uma nova: precisa caber no plano.
+  if (acc.archived && atLimit(await getPlanLimits(), "accounts")) return fail(limitReachedMessage("accounts"));
   await db.account.update({ where: { id }, data: { archived: !acc.archived } });
   revalidatePath("/", "layout");
   return ok();

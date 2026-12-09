@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { db } from "@/lib/db";
 import { canModify, getContext } from "@/lib/auth";
+import { lockedReason } from "@/lib/limits";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { MAX_CENTS, parseMoneyToCents, splitInstallments } from "@/lib/money";
 import { addMonths, addMonthsToISODate, dateFromISO, invoiceMonthFor, isValidISODate } from "@/lib/dates";
@@ -105,6 +106,11 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
     const existing = await db.transaction.findFirst({ where: { id, spaceId: ctx.spaceId } });
     if (!existing) return fail("Lançamento não encontrado.");
     if (!canModify(ctx, existing.createdById)) return fail("Apenas o host ou quem criou pode editar este lançamento.");
+    const blocked = await lockedReason({
+      accounts: [accountId, existing.accountId, existing.toAccountId],
+      cards: [card?.id, existing.cardId],
+    });
+    if (blocked) return fail(blocked);
 
     await db.transaction.update({
       where: { id },
@@ -124,6 +130,9 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
     revalidateAll();
     return ok("Lançamento atualizado.");
   }
+
+  const blocked = await lockedReason({ accounts: [accountId], cards: [card?.id] });
+  if (blocked) return fail(blocked);
 
   if (card && data.installments > 1) {
     const groupId = randomUUID();
@@ -170,6 +179,8 @@ export async function deleteTransactionAction(id: string, scope: "one" | "group"
   const tx = await db.transaction.findFirst({ where: { id, spaceId: ctx.spaceId } });
   if (!tx) return fail("Lançamento não encontrado.");
   if (!canModify(ctx, tx.createdById)) return fail("Apenas o host ou quem criou pode excluir este lançamento.");
+  const blocked = await lockedReason({ accounts: [tx.accountId, tx.toAccountId], cards: [tx.cardId] });
+  if (blocked) return fail(blocked);
 
   if (scope === "group" && tx.installmentGroupId) {
     await db.transaction.deleteMany({ where: { spaceId: ctx.spaceId, installmentGroupId: tx.installmentGroupId } });
@@ -185,6 +196,8 @@ export async function togglePaidAction(id: string): Promise<ActionResult> {
   const tx = await db.transaction.findFirst({ where: { id, spaceId: ctx.spaceId } });
   if (!tx) return fail("Lançamento não encontrado.");
   if (tx.cardId) return fail("Compras no cartão são quitadas pelo pagamento da fatura.");
+  const blocked = await lockedReason({ accounts: [tx.accountId, tx.toAccountId] });
+  if (blocked) return fail(blocked);
   await db.transaction.update({ where: { id }, data: { paid: !tx.paid } });
   revalidateAll();
   return ok();
@@ -216,6 +229,8 @@ export async function saveTransferAction(_prev: ActionResult, formData: FormData
     select: { id: true },
   });
   if (accounts.length !== 2) return fail("Conta inválida.");
+  const blocked = await lockedReason({ accounts: [d.fromId, d.toId] });
+  if (blocked) return fail(blocked);
 
   await db.transaction.create({
     data: {

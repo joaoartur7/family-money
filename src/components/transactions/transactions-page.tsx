@@ -1,6 +1,7 @@
 import { ArrowDownCircle, ArrowUpCircle, CheckCircle2, CircleDashed, Plus, ReceiptText } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { getFormOptions } from "@/lib/options";
+import { getPlanLimits } from "@/lib/limits";
 import { getCategoryBreakdown, getMonthTotals, listTransactions, pctChange } from "@/lib/finance";
 import { serializeTransactions } from "@/lib/serialize";
 import { addMonths, monthLabel, monthRange, parseMonthParam } from "@/lib/dates";
@@ -45,7 +46,7 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
   const total = isExpense ? totals.expense : totals.income;
   const pending = isExpense ? totals.expensePending : totals.incomePending;
   const prev = isExpense ? prevTotals.expense : prevTotals.income;
-  const items = serializeTransactions(rows, ctx);
+  const items = serializeTransactions(rows, ctx, await getPlanLimits());
   const filtered = Object.values(filters).some(Boolean);
   const filteredSum = rows.reduce((s, r) => s + r.amountCents, 0);
 

@@ -196,10 +196,13 @@ export function GoalActions({
   goal,
   canEdit,
   contributions,
+  locked = false,
 }: {
   goal: GoalInitial;
   canEdit: boolean;
   contributions: ContributionItem[];
+  /** Além do limite do plano Grátis: dá para excluir, não editar. */
+  locked?: boolean;
 }) {
   const [mode, setMode] = useState<"edit" | "delete" | "history" | null>(null);
   const [pending, startTransition] = useTransition();
@@ -211,7 +214,7 @@ export function GoalActions({
       <RowMenu
         items={[
           { label: "Histórico", icon: <History />, onSelect: () => setMode("history") },
-          { label: "Editar meta", icon: <Pencil />, onSelect: () => setMode("edit"), hidden: !canEdit },
+          { label: "Editar meta", icon: <Pencil />, onSelect: () => setMode("edit"), hidden: !canEdit || locked },
           { label: "Excluir meta", icon: <Trash2 />, danger: true, onSelect: () => setMode("delete"), hidden: !canEdit },
         ]}
       />

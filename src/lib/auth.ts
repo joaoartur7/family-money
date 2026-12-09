@@ -37,6 +37,9 @@ async function loadContext() {
     return { ...m, space, access, locked: Boolean(access && !access.premium && m.role !== "HOST") };
   });
   const available = memberships.filter((m) => !m.locked);
+  // Premium vale para a pessoa em tudo: na família assinante e no espaço Pessoal.
+  // Sem cobrança configurada, ninguém tem limites.
+  const premium = !billing || memberships.some((m) => m.access?.premium);
 
   const store = await cookies();
   const preferred = store.get(SPACE_COOKIE)?.value;
@@ -62,6 +65,10 @@ async function loadContext() {
     isFamily: active.space.type === "FAMILY",
     /** Plano da família ativa (null no espaço Pessoal). */
     access: active.access,
+    /** Sem limites do plano Grátis (Premium em alguma família, ou cobrança desligada). */
+    premium,
+    /** Espaços que a pessoa usa; os limites do plano Grátis somam todos eles. */
+    usableSpaceIds: available.map((m) => m.spaceId),
     members: members.map((m) => ({ ...m.user, role: m.role, joinedAt: m.joinedAt })),
   };
 }

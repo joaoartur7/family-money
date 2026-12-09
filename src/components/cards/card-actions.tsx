@@ -18,12 +18,15 @@ export function CardActions({
   members,
   isFamily,
   redirectOnDelete,
+  locked = false,
 }: {
   card: CardInitial;
   accounts: Opt[];
   members: Opt[];
   isFamily: boolean;
   redirectOnDelete?: string;
+  /** Além do limite do plano Grátis: dá para excluir, não editar. */
+  locked?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -35,7 +38,7 @@ export function CardActions({
     <>
       <RowMenu
         items={[
-          { label: "Editar cartão", icon: <Pencil />, onSelect: () => setEditing(true) },
+          { label: "Editar cartão", icon: <Pencil />, onSelect: () => setEditing(true), hidden: locked },
           { label: "Excluir cartão", icon: <Trash2 />, danger: true, onSelect: () => setDeleting(true) },
         ]}
       />

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactLine, LegalDocument } from "@/components/legal/legal-document";
-import { PREMIUM } from "@/lib/billing/plans";
+import { FREE_LIMITS, PREMIUM } from "@/lib/billing/plans";
 import { formatBRL } from "@/lib/money";
 import { SITE } from "@/lib/site";
 
@@ -18,8 +18,8 @@ export default function TermsPage() {
       title="Termos de uso"
       summary={
         <>
-          <strong>Resumo:</strong> o Family Money organiza as finanças pessoais e da família. O espaço Pessoal é grátis. O
-          Premium é uma assinatura por família: o host paga e todos os membros usam. Você pode cancelar quando quiser e, em
+          <strong>Resumo:</strong> o Family Money organiza as finanças pessoais e da família. O plano Grátis tem limites. O
+          Premium é uma assinatura por família: o host paga e todos os membros usam sem limites. Você pode cancelar quando quiser e, em
           até 7 dias da contratação, pedir o reembolso integral. O app ajuda a organizar, mas não movimenta dinheiro e não
           é consultoria financeira.
         </>
@@ -62,14 +62,23 @@ export default function TermsPage() {
       <h2>4. Planos e preços</h2>
       <ul>
         <li>
-          <strong>Grátis:</strong> espaço Pessoal completo, sem prazo para acabar. Uma família no plano grátis pode ser
-          usada apenas pelo host.
+          <strong>Grátis:</strong> sem prazo para acabar, com lançamentos, faturas e orçamento sem limite, mas com até{" "}
+          {FREE_LIMITS.accounts} contas ativas, {FREE_LIMITS.cards} cartão de crédito e {FREE_LIMITS.goals} meta, somando
+          o espaço Pessoal e as famílias de que você é host. Os relatórios mostram os últimos {FREE_LIMITS.reportMonths}{" "}
+          meses, e a exportação em CSV não está incluída. Uma família no plano Grátis pode ser usada apenas pelo host.
         </li>
         <li>
-          <strong>Premium:</strong> assinatura por família que permite convidar membros e compartilhar os dados. Custa{" "}
-          {monthly} por mês ou {yearly} por ano. Só o host paga; os membros não pagam nada.
+          <strong>Premium:</strong> assinatura por família que tira todos os limites e permite convidar membros e
+          compartilhar os dados. Vale para todos os membros, na família e no espaço Pessoal de cada um. Custa {monthly}{" "}
+          por mês ou {yearly} por ano. Só o host paga; os membros não pagam nada.
         </li>
       </ul>
+      <p>
+        Contas e cartões arquivados não entram na conta do limite. Se você tiver mais itens do que o plano Grátis
+        permite (por exemplo, depois que o Premium acaba), os mais antigos continuam liberados e os demais ficam
+        bloqueados: aparecem só para consulta, sem novos lançamentos nem edição, até você assinar o Premium ou arquivar
+        ou excluir o que sobra.
+      </p>
       <p>
         O preço final é sempre mostrado antes do pagamento. Se o preço mudar, avisaremos com pelo menos 30 dias de
         antecedência. A mudança não afeta o período que você já pagou, e você pode cancelar antes da nova cobrança.
@@ -114,9 +123,10 @@ export default function TermsPage() {
 
       <h2>8. Quando o Premium acaba</h2>
       <p>
-        <strong>Nenhum dado é apagado.</strong> O host continua usando a família normalmente. Os demais membros ficam sem
-        acesso a ela, e os convites deixam de funcionar, até o Premium ser renovado. O espaço Pessoal de cada pessoa
-        continua funcionando sempre.
+        <strong>Nenhum dado é apagado.</strong> O host continua usando a família. Os demais membros ficam sem acesso a
+        ela, e os convites deixam de funcionar, até o Premium ser renovado. O espaço Pessoal de cada pessoa continua
+        funcionando sempre. Todos voltam aos limites do plano Grátis (seção 4): o que passar deles fica bloqueado, só
+        para consulta.
       </p>
 
       <h2>9. Uso adequado</h2>
@@ -134,7 +144,8 @@ export default function TermsPage() {
       <h2>10. Disponibilidade e responsabilidade</h2>
       <p>
         Trabalhamos para manter o Family Money sempre no ar e seguro, mas podem ocorrer interrupções para manutenção ou
-        por falhas de provedores. Recomendamos exportar seus lançamentos de vez em quando (Relatórios → Exportar CSV). Os
+        por falhas de provedores. Recomendamos guardar uma cópia dos seus lançamentos de vez em quando (no Premium, em
+        Relatórios → Exportar CSV; no plano Grátis, pedindo pelo contato da seção 13). Os
         números exibidos dependem do que você registra, e as decisões financeiras tomadas com base neles são suas. Nada
         nestes termos limita os direitos que o Código de Defesa do Consumidor garante a você.
       </p>

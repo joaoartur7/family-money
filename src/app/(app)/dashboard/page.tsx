@@ -28,6 +28,7 @@ import {
   pctChange,
 } from "@/lib/finance";
 import { getFormOptions } from "@/lib/options";
+import { freeHistoryStart, getPlanLimits } from "@/lib/limits";
 import { serializeTransactions } from "@/lib/serialize";
 import {
   addMonths,
@@ -77,7 +78,9 @@ export default async function DashboardPage() {
   const ctx = await getContext();
   const month = currentMonth();
   const today = todayISO();
-  const months = monthsBetween(addMonths(month, -5), month);
+  const limits = await getPlanLimits();
+  // Plano Grátis: o gráfico mostra só os meses liberados nos relatórios.
+  const months = monthsBetween(limits.limited ? freeHistoryStart(month) : addMonths(month, -5), month);
 
   const [options, accounts, cards, totals, prevTotals, series, breakdown, recent, pending, budget, goals] = await Promise.all([
     getFormOptions(ctx),
@@ -227,7 +230,7 @@ export default async function DashboardPage() {
         <Card>
           <CardHeader
             title="Fluxo de caixa"
-            description="Receitas e despesas nos últimos 6 meses"
+            description={`Receitas e despesas nos últimos ${months.length} meses`}
             action={
               <Badge tone={balanceMonth >= 0 ? "success" : "danger"} className="text-[12px]">
                 {balanceMonth >= 0 ? "Sobra" : "Falta"} de {formatBRL(Math.abs(balanceMonth))} no mês
@@ -270,7 +273,7 @@ export default async function DashboardPage() {
           />
           <div className="mt-3">
             {recent.length ? (
-              <TransactionList items={serializeTransactions(recent, ctx)} options={options} showMember={ctx.isFamily} groupDates={false} compact />
+              <TransactionList items={serializeTransactions(recent, ctx, limits)} options={options} showMember={ctx.isFamily} groupDates={false} compact />
             ) : (
               <EmptyState title="Sem movimentações" description="Seus lançamentos mais recentes aparecerão aqui." />
             )}

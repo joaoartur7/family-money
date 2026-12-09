@@ -2,8 +2,10 @@
  * Planos do Family Money. Este arquivo pode ser importado por componentes do
  * cliente: não contém segredos.
  *
- * - Grátis: espaço Pessoal completo e família só com o host.
- * - Premium (por família): o host assina e todos os membros usam.
+ * - Grátis: até 2 contas, 1 cartão, 1 meta e relatórios dos últimos 3 meses,
+ *   sem exportação em CSV. A família fica só com o host.
+ * - Premium (por família): o host assina e todos os membros usam sem limites,
+ *   na família e no espaço Pessoal de cada um.
  *
  * Para mudar o preço, altere os valores abaixo (em centavos). Na próxima
  * compra, um novo preço é criado na Stripe automaticamente; quem já assina
@@ -22,17 +24,29 @@ export const INTERVAL_LABEL: Record<BillingInterval, { adjective: string; period
   year: { adjective: "Anual", period: "/ano", noun: "1 ano" },
 };
 
+/** Limites do plano Grátis. Contas e cartões arquivados não contam. */
+export const FREE_LIMITS = {
+  accounts: 2,
+  cards: 1,
+  goals: 1,
+  /** Meses de histórico nos relatórios e gráficos (o atual e os anteriores). */
+  reportMonths: 3,
+} as const;
+
+export type LimitKind = "accounts" | "cards" | "goals";
+
 export const PREMIUM_FEATURES = [
+  "Contas, cartões e metas ilimitados",
+  "Relatórios completos e exportação em CSV",
   "Convide quantos membros quiser para a família",
-  "Contas, cartões, orçamento e metas compartilhados",
-  "Relatórios da família com a movimentação de cada membro",
+  "Vale para todos: na família e no espaço Pessoal de cada membro",
   "Só o host paga: os membros usam sem custo",
 ];
 
 export const FREE_FEATURES = [
-  "Espaço Pessoal completo, sem limite de lançamentos",
-  "Contas, cartões, faturas, orçamento e metas",
-  "Relatórios e exportação em CSV",
+  "Lançamentos, faturas e orçamento sem limite",
+  `Até ${FREE_LIMITS.accounts} contas, ${FREE_LIMITS.cards} cartão de crédito e ${FREE_LIMITS.goals} meta`,
+  `Relatórios dos últimos ${FREE_LIMITS.reportMonths} meses, sem exportação`,
 ];
 
 export function isBillingInterval(value: unknown): value is BillingInterval {

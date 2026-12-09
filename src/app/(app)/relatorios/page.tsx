@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownCircle, ArrowUpCircle, Download, PiggyBank, Scale } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, Download, Lock, PiggyBank, Scale } from "lucide-react";
 import { getContext } from "@/lib/auth";
+import { FREE_LIMITS } from "@/lib/billing/plans";
+import { freeHistoryStart, getPlanLimits } from "@/lib/limits";
 import { db } from "@/lib/db";
 import { getCategoryBreakdown, getMemberBreakdown, getMonthlySeries, getNetWorthSeries, transactionInclude } from "@/lib/finance";
 import { addMonths, capitalize, currentMonth, formatDate, monthAbbr, monthLabel, monthRange, monthShortLabel, monthsBetween } from "@/lib/dates";
@@ -13,11 +15,13 @@ import { PageHeader } from "@/components/ui/misc";
 import { StatCard } from "@/components/ui/stat-card";
 import { CategoryIcon } from "@/components/category-icon";
 import { CashflowChart, CategoryDonut, HorizontalBars, NetWorthChart } from "@/components/charts/charts";
+import { UpgradeNotice } from "@/components/billing/plan-limits";
 
 export const metadata: Metadata = { title: "Relatórios" };
 
+/** O primeiro período é o único liberado no plano Grátis. */
 const PERIODS = [
-  { value: "3", label: "3 meses" },
+  { value: String(FREE_LIMITS.reportMonths), label: `${FREE_LIMITS.reportMonths} meses` },
   { value: "6", label: "6 meses" },
   { value: "12", label: "12 meses" },
   { value: "ano", label: "Este ano" },
@@ -30,10 +34,16 @@ function resolvePeriod(value: string | undefined) {
   return { key: String(n), from: addMonths(month, -(n - 1)), to: month };
 }
 
+/** Plano Grátis: sempre os últimos meses liberados. */
+function freePeriod() {
+  return { key: String(FREE_LIMITS.reportMonths), from: freeHistoryStart(), to: currentMonth() };
+}
+
 export default async function ReportsPage({ searchParams }: PageProps<"/relatorios">) {
   const ctx = await getContext();
   const sp = await searchParams;
-  const period = resolvePeriod(Array.isArray(sp.periodo) ? sp.periodo[0] : sp.periodo);
+  const limits = await getPlanLimits();
+  const period = limits.limited ? freePeriod() : resolvePeriod(Array.isArray(sp.periodo) ? sp.periodo[0] : sp.periodo);
   const months = monthsBetween(period.from, period.to);
   const range = { start: monthRange(period.from).start, end: monthRange(period.to).end };
 
@@ -74,28 +84,48 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
         actions={
           <>
             <nav className="inline-flex rounded-xl border border-border bg-surface p-1" aria-label="Período">
-              {PERIODS.map((p) => (
-                <Link
-                  key={p.value}
-                  href={`/relatorios?periodo=${p.value}`}
-                  scroll={false}
-                  aria-current={period.key === p.value ? "page" : undefined}
-                  className={cn(
-                    "rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors",
-                    period.key === p.value ? "bg-primary-soft text-primary" : "text-muted hover:text-fg",
-                  )}
-                >
-                  {p.label}
-                </Link>
-              ))}
+              {PERIODS.map((p, i) => {
+                const premiumOnly = limits.limited && i > 0;
+                return (
+                  <Link
+                    key={p.value}
+                    href={premiumOnly ? "/plano" : `/relatorios?periodo=${p.value}`}
+                    scroll={false}
+                    aria-current={period.key === p.value ? "page" : undefined}
+                    title={premiumOnly ? "Disponível no Premium" : undefined}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors",
+                      period.key === p.value ? "bg-primary-soft text-primary" : "text-muted hover:text-fg",
+                      premiumOnly && "text-subtle",
+                    )}
+                  >
+                    {premiumOnly ? <Lock className="size-3" /> : null}
+                    {p.label}
+                  </Link>
+                );
+              })}
             </nav>
-            <a href={`/api/exportar?de=${period.from}&ate=${period.to}`} className={buttonClass("outline")} download>
-              <Download />
-              Exportar CSV
-            </a>
+            {limits.limited ? (
+              <Link href="/plano" className={buttonClass("outline")} title="Disponível no Premium">
+                <Lock />
+                Exportar CSV
+              </Link>
+            ) : (
+              <a href={`/api/exportar?de=${period.from}&ate=${period.to}`} className={buttonClass("outline")} download>
+                <Download />
+                Exportar CSV
+              </a>
+            )}
           </>
         }
       />
+
+      {limits.limited ? (
+        <UpgradeNotice className="mb-6">
+          No plano Grátis, os relatórios mostram os últimos {FREE_LIMITS.reportMonths} meses. Assine o Premium para ver 6 e 12 meses, o
+          ano inteiro e exportar seus lançamentos em CSV.
+        </UpgradeNotice>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Receitas no período" value={formatBRL(income)} icon={<ArrowUpCircle />} accent="income" />
