@@ -3,13 +3,14 @@
   "productName": "Prospéra System",
   "version": "1.0.0",
   "private": true,
-  "description": "App de computador do Prospéra System (Windows e Mac).",
+  "description": "App de computador do Prospéra System (Windows, Mac e Linux).",
   "author": "João Artur Melo",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win --x64 --publish never",
-    "dist:mac": "electron-builder --mac --arm64 --x64 --publish never"
+    "dist:mac": "electron-builder --mac --arm64 --x64 --publish never",
+    "dist:linux": "electron-builder --linux --x64 --publish never"
   },
   "devDependencies": {
     "electron": "45.6.2",
@@ -79,12 +80,35 @@
     },
     "linux": {
       "target": [
-        "dir"
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "build/icon.png",
       "executableName": "prospera-system",
-      "category": "Office"
+      "category": "Office;Finance",
+      "synopsis": "Controle financeiro pessoal e familiar",
+      "maintainer": "Prospéra System",
+      "vendor": "Prospéra System",
+      "syncDesktopName": true
     },
-    "publish": null
-  }
+    "publish": null,
+    "deb": {
+      "artifactName": "Prospera-System-linux.${ext}"
+    },
+    "appImage": {
+      "artifactName": "Prospera-System-linux.${ext}"
+    }
+  },
+  "homepage": "https://prosperasystem.vercel.app",
+  "desktopName": "prospera-system.desktop"
 }

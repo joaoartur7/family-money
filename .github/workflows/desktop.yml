@@ -1,5 +1,6 @@
 # Gera os instaladores do app de computador (pasta desktop/) e publica no
-# GitHub Releases: Windows (.exe) e Mac (.dmg para Apple Silicon e Intel).
+# GitHub Releases: Windows (.exe), Mac (.dmg para Apple Silicon e Intel) e
+# Linux (.deb e AppImage).
 # Roda quando algo muda em desktop/ ou neste arquivo, ou manualmente em Actions.
 # Os nomes dos arquivos são fixos, então o site sempre aponta para a versão mais nova.
 name: App de computador
@@ -33,6 +34,12 @@ jobs:
             os: macos-latest
             command: npx electron-builder --mac --arm64 --x64 --publish never
             files: desktop/dist/*.dmg
+          - name: Linux
+            os: ubuntu-latest
+            command: npx electron-builder --linux --x64 --publish never
+            files: |
+              desktop/dist/*.deb
+              desktop/dist/*.AppImage
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -77,5 +84,5 @@ jobs:
           else
             gh release create "$TAG" out/* --target "$GITHUB_SHA" --latest \
               --title "Prospéra System $VERSION para computador" \
-              --notes "Instaladores do app de computador do Prospéra System: Windows (.exe) e Mac (.dmg para Apple Silicon e Intel). Baixe pela página Baixar o app, no site."
+              --notes "Instaladores do app de computador do Prospéra System: Windows (.exe), Mac (.dmg para Apple Silicon e Intel) e Linux (.deb e AppImage). Baixe pela página Baixar o app, no site."
           fi

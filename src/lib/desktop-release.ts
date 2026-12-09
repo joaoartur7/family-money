@@ -9,6 +9,8 @@ export const DESKTOP_DOWNLOADS = {
   windows: { file: "Prospera-System-Setup.exe" },
   "mac-arm": { file: "Prospera-System-arm64.dmg" },
   "mac-intel": { file: "Prospera-System-x64.dmg" },
+  "linux-deb": { file: "Prospera-System-linux.deb" },
+  "linux-appimage": { file: "Prospera-System-linux.AppImage" },
 } as const;
 
 export type DesktopPlatform = keyof typeof DESKTOP_DOWNLOADS;

@@ -28,7 +28,7 @@
 | **Família** | Espaço compartilhado com um **host** e **membros**, convite por código ou link, troca de host, remoção de membros e gastos por pessoa. |
 | **Relatórios** | Receitas x despesas, evolução do patrimônio, despesas por categoria, receitas por origem, gastos por membro, histórico mensal em tabela, maiores despesas e exportação em CSV. |
 | **Visual** | Interface moderna e minimalista, tema claro/escuro/sistema e layout responsivo (celular, tablet e desktop). |
-| **App instalável** | Pode ser instalado no computador (Chrome ou Edge, no Windows, Mac e Linux) e no celular (Android e iPhone), com janela própria, ícone e atalhos. Sem internet, mostra um aviso e volta sozinho quando a conexão retorna. |
+| **App** | Botão **Instalar o app**: no celular (Android e iPhone) instala pelo navegador; no computador baixa o instalador para Windows (.exe), Mac (.dmg) ou Linux (.deb e AppImage). Janela própria, ícone e aviso quando não há internet. |
 
 <p align="center">
   <img src="docs/cartoes.webp" alt="Cartões de crédito" width="440" />
@@ -183,22 +183,21 @@ Código de convite da família: `SOUZ-AFAM`. Rodar o seed de novo recria apenas 
 - **Limite usado** do cartão = todas as compras ainda não pagas, incluindo as parcelas futuras.
 - O mês e a data de hoje seguem o fuso `America/Sao_Paulo`. Para mudar, defina `APP_TIMEZONE` nas variáveis de ambiente.
 
-## Instalar como app
+## Instalar o app
 
-O Prospéra System é um app instalável (PWA). Não há arquivo para baixar: o app se instala pelo navegador e se atualiza sozinho a cada deploy.
+O botão **Instalar o app** (barra lateral, Configurações e página inicial) muda conforme o aparelho:
 
-- **Computador (Chrome ou Edge):** clique em **Instalar o app**, na barra lateral ou em **Configurações**, ou no ícone de instalar na barra de endereço. O app aparece no menu Iniciar, na área de trabalho, no Dock ou no Launchpad.
-- **Mac com Safari:** menu **Arquivo → Adicionar ao Dock**.
-- **Android:** no Chrome, menu ⋮ → **Instalar app**.
-- **iPhone e iPad:** no Safari, **Compartilhar → Adicionar à Tela de Início**.
+- **Android:** instala pelo navegador (PWA); se o navegador não oferecer, mostra o passo a passo (menu ⋮ → Instalar app).
+- **iPhone e iPad:** mostra o passo a passo do Safari (Compartilhar → Adicionar à Tela de Início).
+- **Windows, Mac e Linux:** baixa o instalador certo (no Mac, detecta Apple Silicon ou Intel quando o navegador informa) e mostra os próximos passos. A página **/baixar** lista todas as versões.
 
-Os arquivos ficam em `src/app/manifest.ts` (nome, ícones e atalhos), `public/icons/` e `src/app/apple-icon.png` (ícones), `public/sw.js` (service worker) e `public/offline.html` (página sem internet). O service worker não guarda dados financeiros no aparelho.
+A instalação pelo navegador fica só no celular: o manifesto (`public/manifest.webmanifest`) só é ligado em Android e iPhone pelo script em `src/lib/pwa.ts`, e o service worker (`public/sw.js`, página "sem internet" em `public/offline.html`) só é registrado no celular. O service worker não guarda dados financeiros no aparelho.
 
-## App para computador (.exe e .dmg)
+## App para computador (.exe, .dmg e .deb)
 
-Além da instalação pelo navegador, há instaladores para baixar na página **/baixar** do site: Windows (`.exe`) e Mac (`.dmg`, um para Apple Silicon e outro para Intel). O app fica na pasta `desktop/` e é feito com Electron: uma janela própria que abre o site, com menus em português, links externos abrindo no navegador, página "Sem conexão" e tamanho da janela lembrado. Como ele abre o site, cada deploy já vale no app; só é preciso gerar instaladores novos quando algo em `desktop/` muda.
+Os instaladores ficam na página **/baixar** do site: Windows (`.exe`), Mac (`.dmg`, um para Apple Silicon e outro para Intel) e Linux (`.deb` para Ubuntu, Debian e Mint, e `AppImage` para as outras distribuições). O app fica na pasta `desktop/` e é feito com Electron: uma janela própria que abre o site, com menus em português, links externos abrindo no navegador, página "Sem conexão" e tamanho da janela lembrado. Como ele abre o site, cada deploy já vale no app; só é preciso gerar instaladores novos quando algo em `desktop/` muda.
 
-- **Como os instaladores são gerados:** o workflow `.github/workflows/desktop.yml` roda no GitHub Actions sempre que algo em `desktop/` muda. Ele monta o `.exe` (Windows) e os `.dmg` (Mac) e publica no GitHub Releases com a tag `desktop-v<versão>` e nomes de arquivo fixos. O site lê a versão mais nova sozinho (atualiza a cada 15 minutos).
+- **Como os instaladores são gerados:** o workflow `.github/workflows/desktop.yml` roda no GitHub Actions sempre que algo em `desktop/` muda. Ele monta o `.exe` (Windows), os `.dmg` (Mac) e o `.deb` e o `AppImage` (Linux) e publica no GitHub Releases com a tag `desktop-v<versão>` e nomes de arquivo fixos. O site lê a versão mais nova sozinho (atualiza a cada 15 minutos).
 - **Nova versão:** aumente `version` em `desktop/package.json` e faça o push. Também dá para rodar o workflow manualmente em **Actions → App de computador → Run workflow**.
 - **Endereço do site:** fica em `desktop/config.json`. Se o domínio mudar, atualize esse arquivo e faça o push.
 - **Testar no computador:** `cd desktop && npm install && npm start`; com `PROSPERA_URL=http://localhost:3000 npm start` o app abre o servidor local.
@@ -226,7 +225,7 @@ src/
   components/          UI (botões, campos, modais), gráficos e formulários
   lib/                 dinheiro, datas e faturas, consultas financeiras, sessão, banco
   lib/billing/         planos e preços, regras de acesso Premium e integração com a Stripe
-desktop/               app de computador (Electron): instaladores .exe e .dmg
+desktop/               app de computador (Electron): instaladores .exe, .dmg, .deb e AppImage
 docs/                  capturas de tela
 vercel.json            build da Vercel (aplica as migrações antes do next build)
 ```

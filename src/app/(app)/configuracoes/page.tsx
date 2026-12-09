@@ -51,7 +51,7 @@ export default async function SettingsPage() {
             </CardBody>
           </Card>
           <Card>
-            <CardHeader title="App no computador e no celular" description="Windows, Mac, Linux, Android e iPhone" />
+            <CardHeader title="Instalar o app" description="Celular pelo navegador; Windows, Mac e Linux com instalador" />
             <CardBody>
               <InstallAppPanel />
             </CardBody>

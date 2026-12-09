@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download, Laptop, Monitor, MonitorSmartphone, ShieldCheck } from "lucide-react";
+import { Computer, Download, Laptop, Monitor, Smartphone, ShieldCheck } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
 import { getDesktopRelease, type DesktopPlatform, type DesktopRelease } from "@/lib/desktop-release";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Baixar o app",
-  description: "Baixe o Prospéra System para Windows (.exe) e Mac (.dmg).",
+  description: "Baixe o Prospéra System para Windows (.exe), Mac (.dmg) e Linux (.deb e AppImage).",
 };
 
 function sizeLabel(release: DesktopRelease | null, platform: DesktopPlatform) {
@@ -74,8 +74,8 @@ export default async function DownloadPage() {
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Baixe o Prospéra System</h1>
         <p className="mt-3 max-w-2xl text-[15px] text-muted">
-          Use no computador como um programa, com ícone na área de trabalho, no menu Iniciar ou no Dock e janela própria.
-          O app abre a sua conta e está sempre atualizado: as novidades do site já aparecem nele.
+          Use no computador como um programa, com ícone na área de trabalho, no menu de aplicativos ou no Dock e janela
+          própria. O app abre a sua conta e está sempre atualizado: as novidades do site já aparecem nele.
         </p>
         {release ? (
           <p className="mt-2 text-[13px] text-subtle">
@@ -105,6 +105,24 @@ export default async function DownloadPage() {
             novo), escolha Apple Silicon; se aparecer “Processador Intel”, escolha Intel.
           </p>
         </PlatformCard>
+
+        <PlatformCard icon={Computer} title="Linux" detail="64 bits (x86_64)">
+          <div className="space-y-2">
+            <DownloadButton release={release} platform="linux-deb" label="Ubuntu, Debian e Mint (.deb)" />
+            <DownloadButton release={release} platform="linux-appimage" label="Outras distribuições (AppImage)" variant="outline" />
+          </div>
+          <p className="text-[12px] text-subtle">
+            .deb: abra o arquivo para instalar pela central de aplicativos. AppImage: botão direito → Propriedades →
+            Permitir executar como programa, e abra com dois cliques.
+          </p>
+        </PlatformCard>
+
+        <PlatformCard icon={Smartphone} title="Celular" detail="Android e iPhone, pelo navegador">
+          <p className="text-[13px] text-muted">
+            Abra o site no celular, entre na sua conta e toque em <strong>Instalar o app</strong>, no menu. No Android o
+            navegador instala na hora; no iPhone, toque em Compartilhar → <strong>Adicionar à Tela de Início</strong>.
+          </p>
+        </PlatformCard>
       </div>
 
       <section className="space-y-4 rounded-2xl border border-border bg-surface p-6">
@@ -113,8 +131,8 @@ export default async function DownloadPage() {
           Na primeira vez que abrir
         </h2>
         <p className="text-[14px] text-muted">
-          O app ainda não tem a assinatura digital paga da Microsoft e da Apple, então o computador pede uma confirmação
-          na primeira vez. Isso é feito só uma vez.
+          O app ainda não tem a assinatura digital paga da Microsoft e da Apple, então o Windows e o Mac pedem uma
+          confirmação na primeira vez. Isso é feito só uma vez. No Linux não há essa etapa.
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -135,26 +153,13 @@ export default async function DownloadPage() {
         </div>
       </section>
 
-      <section className="flex gap-3 rounded-2xl bg-surface-2 p-6">
-        <MonitorSmartphone className="mt-0.5 size-5 shrink-0 text-primary" />
-        <div className="space-y-2 text-[14px] text-muted">
-          <p>
-            <strong className="text-fg">Prefere não baixar nada?</strong> No Chrome ou no Edge, entre na sua conta e
-            clique em <strong>Instalar o app</strong>, na barra lateral. Funciona também no Linux.
-          </p>
-          <p>
-            <strong className="text-fg">No celular:</strong> no Android, use o menu ⋮ do Chrome → Instalar app. No
-            iPhone, no Safari, toque em Compartilhar → Adicionar à Tela de Início.
-          </p>
-          <p>
-            O app só abre o site do Prospéra System. Seus dados continuam guardados na nuvem, com a mesma segurança.{" "}
-            <Link href="/privacidade" className="font-medium text-primary hover:underline">
-              Política de privacidade
-            </Link>
-            .
-          </p>
-        </div>
-      </section>
+      <p className="text-[13px] text-muted">
+        O app só abre o site do Prospéra System. Seus dados continuam guardados na nuvem, com a mesma segurança.{" "}
+        <Link href="/privacidade" className="font-medium text-primary hover:underline">
+          Política de privacidade
+        </Link>
+        .
+      </p>
     </div>
   );
 }
