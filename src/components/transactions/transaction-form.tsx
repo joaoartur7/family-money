@@ -359,7 +359,9 @@ export function TransactionForm({
       ) : null}
 
       {editing && initial?.recurrenceKind === "BILL" ? (
-        <p className="text-[12px] text-muted">Este é um gasto fixo: os próximos meses também vão usar estes dados.</p>
+        <p className="text-[12px] text-muted">
+          {isExpense ? "Este é um gasto fixo" : "Esta é uma receita fixa"}: os próximos meses também vão usar estes dados.
+        </p>
       ) : null}
 
       {editing && initial?.recurrenceKind === "FINANCING" ? (

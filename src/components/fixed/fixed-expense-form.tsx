@@ -35,6 +35,15 @@ const BILL_PRESETS: { label: string; category: string }[] = [
   { label: "Academia", category: "Saúde" },
 ];
 
+/** Atalhos de receitas fixas. */
+const INCOME_PRESETS: { label: string; category: string }[] = [
+  { label: "Salário", category: "Salário" },
+  { label: "Aluguel recebido", category: "Outras receitas" },
+  { label: "Pensão", category: "Outras receitas" },
+  { label: "Freelance", category: "Freelance" },
+  { label: "Rendimentos", category: "Rendimentos" },
+];
+
 export const ASSETS: { value: AssetKind; label: string; name: string; category: string }[] = [
   { value: "HOUSE", label: "Casa ou apartamento", name: "Financiamento da casa", category: "Moradia" },
   { value: "CAR", label: "Carro", name: "Financiamento do carro", category: "Transporte" },
@@ -62,12 +71,15 @@ const toInt = (v: string) => {
 
 export function FixedExpenseForm({
   kind,
+  type = "EXPENSE",
   options,
   initial,
   onDone,
   onBack,
 }: {
   kind: "BILL" | "FINANCING" | "SUBSCRIPTION";
+  /** Receita fixa (salário, aluguel recebido...) ou gasto fixo. */
+  type?: "INCOME" | "EXPENSE";
   options: FormOptions;
   initial?: FixedInitial;
   onDone?: () => void;
@@ -77,7 +89,9 @@ export function FixedExpenseForm({
   const fe = state?.fieldErrors ?? {};
   const editing = !!initial;
   const financing = kind === "FINANCING";
-  const categories = options.categories.filter((c) => c.kind === "EXPENSE");
+  const income = type === "INCOME";
+  const presets = income ? INCOME_PRESETS : BILL_PRESETS;
+  const categories = options.categories.filter((c) => c.kind === type);
   const categoryByName = (name: string) => categories.find((c) => c.name.toLowerCase() === name.toLowerCase())?.id ?? "";
   const today = localToday();
   const thisMonth = today.slice(0, 7);
@@ -104,7 +118,7 @@ export function FixedExpenseForm({
 
   const isCard = source.startsWith("card:");
   const sourceAccounts = options.accounts;
-  const sourceCards = financing ? [] : options.cards;
+  const sourceCards = financing || income ? [] : options.cards;
 
   function pickAsset(value: AssetKind) {
     setAssetType(value);
@@ -143,7 +157,7 @@ export function FixedExpenseForm({
     return (
       <div className="space-y-4 text-sm text-muted">
         <p>
-          Cadastre primeiro uma <strong className="text-fg">conta</strong> para registrar gastos fixos.
+          Cadastre primeiro uma <strong className="text-fg">conta</strong> para registrar {income ? "receitas fixas" : "gastos fixos"}.
         </p>
         <div className="flex justify-end">
           {onDone ? (
@@ -160,6 +174,7 @@ export function FixedExpenseForm({
     <form onSubmit={action} className="space-y-4" noValidate>
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
       <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="type" value={type} />
 
       {financing ? (
         <div>
@@ -190,7 +205,7 @@ export function FixedExpenseForm({
         <div>
           <Label>Atalhos</Label>
           <div className="flex flex-wrap gap-1.5">
-            {BILL_PRESETS.map((p) => (
+            {presets.map((p) => (
               <button
                 key={p.label}
                 type="button"
@@ -222,7 +237,7 @@ export function FixedExpenseForm({
             setDescription(e.target.value);
             setNameTouched(true);
           }}
-          placeholder={financing ? "Ex.: Financiamento do carro" : "Ex.: Conta de luz"}
+          placeholder={financing ? "Ex.: Financiamento do carro" : income ? "Ex.: Salário" : "Ex.: Conta de luz"}
           maxLength={120}
           aria-invalid={!!fe.description}
         />
@@ -396,11 +411,11 @@ export function FixedExpenseForm({
             htmlFor="fx-amount"
             error={fe.amount}
             className="col-span-2 sm:col-span-1"
-            hint={editing ? undefined : "Se muda todo mês (água, luz), coloque uma média."}
+            hint={editing ? undefined : income ? "Se muda todo mês, coloque uma média." : "Se muda todo mês (água, luz), coloque uma média."}
           >
             <MoneyInput id="fx-amount" name="amount" defaultCents={initial?.amountCents} aria-invalid={!!fe.amount} />
           </Field>
-          <Field label="Vence todo dia" htmlFor="fx-day" error={fe.dueDay} className="col-span-2 sm:col-span-1">
+          <Field label={income ? "Entra todo dia" : "Vence todo dia"} htmlFor="fx-day" error={fe.dueDay} className="col-span-2 sm:col-span-1">
             <Select id="fx-day" name="dueDay" value={dueDay} onChange={(e) => setDueDay(e.target.value)}>
               {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
                 <option key={d} value={d}>
@@ -423,7 +438,7 @@ export function FixedExpenseForm({
             ))}
           </Select>
         </Field>
-        <Field label={financing ? "Pago com a conta" : "Pago com"} htmlFor="fx-source" error={fe.source}>
+        <Field label={income ? "Recebido em" : financing ? "Pago com a conta" : "Pago com"} htmlFor="fx-source" error={fe.source}>
           <Select id="fx-source" name="source" value={source} onChange={(e) => setSource(e.target.value)}>
             {sourceAccounts.length ? (
               <optgroup label="Contas">
@@ -491,6 +506,11 @@ export function FixedExpenseForm({
               Todo dia <strong className="text-fg">{dueDay}</strong> a cobrança entra na fatura do cartão, a partir de{" "}
               {monthLabel(startMonth)}.
             </>
+          ) : income ? (
+            <>
+              Todo dia <strong className="text-fg">{dueDay}</strong> aparece em Receitas como{" "}
+              <strong className="text-fg">a receber</strong>, a partir de {monthLabel(startMonth)}, até você marcar como recebida.
+            </>
           ) : (
             <>
               Todo dia <strong className="text-fg">{dueDay}</strong> aparece em Despesas como{" "}
@@ -517,7 +537,7 @@ export function FixedExpenseForm({
             </Button>
           ) : null}
           <SubmitButton pending={pending} pendingText="Salvando...">
-            {editing ? "Salvar alterações" : financing ? "Cadastrar financiamento" : "Criar gasto fixo"}
+            {editing ? "Salvar alterações" : financing ? "Cadastrar financiamento" : income ? "Criar receita fixa" : "Criar gasto fixo"}
           </SubmitButton>
         </div>
       </div>

@@ -284,6 +284,8 @@ export async function cancelRecurrenceAction(id: string): Promise<ActionResult> 
       ? "Assinatura cancelada. Os próximos meses não serão lançados."
       : rec.kind === "FINANCING"
         ? "Financiamento encerrado. As próximas parcelas não serão lançadas."
-        : "Gasto fixo encerrado. Os próximos meses não serão lançados.",
+        : rec.type === "INCOME"
+          ? "Receita fixa encerrada. Os próximos meses não serão lançados."
+          : "Gasto fixo encerrado. Os próximos meses não serão lançados.",
   );
 }

@@ -199,7 +199,14 @@ export function TransactionList({
                               hidden: isTransfer || item.source?.kind === "card" || item.locked,
                             },
                             {
-                              label: item.recurrence?.kind === "SUBSCRIPTION" ? "Cancelar assinatura" : item.recurrence?.kind === "FINANCING" ? "Encerrar financiamento" : "Encerrar gasto fixo",
+                              label:
+                                item.recurrence?.kind === "SUBSCRIPTION"
+                                  ? "Cancelar assinatura"
+                                  : item.recurrence?.kind === "FINANCING"
+                                    ? "Encerrar financiamento"
+                                    : isIncome
+                                      ? "Encerrar receita fixa"
+                                      : "Encerrar gasto fixo",
                               icon: <XCircle />,
                               onSelect: () => setCanceling(item),
                               hidden: !item.canEdit || !item.recurrence?.active,
@@ -262,7 +269,7 @@ export function TransactionList({
               {deleting.item.recurrence?.active
                 ? deleting.item.recurrence.kind === "SUBSCRIPTION"
                   ? " As próximas cobranças da assinatura continuam; para pará-las, use “Cancelar assinatura”."
-                  : " Os próximos meses continuam aparecendo; para pará-los, encerre o gasto fixo."
+                  : ` Os próximos meses continuam aparecendo; para pará-los, encerre ${deleting.item.type === "INCOME" ? "a receita fixa" : "o gasto fixo"}.`
                 : ""}
             </p>
             <FormError>{error}</FormError>
@@ -282,7 +289,13 @@ export function TransactionList({
       <Modal
         open={!!canceling}
         onClose={() => setCanceling(null)}
-        title={canceling?.recurrence?.kind === "SUBSCRIPTION" ? "Cancelar assinatura" : "Encerrar gasto fixo"}
+        title={
+          canceling?.recurrence?.kind === "SUBSCRIPTION"
+            ? "Cancelar assinatura"
+            : canceling?.type === "INCOME"
+              ? "Encerrar receita fixa"
+              : "Encerrar gasto fixo"
+        }
         size="sm"
       >
         {canceling ? (

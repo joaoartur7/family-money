@@ -18,6 +18,7 @@ export type FixedStatus = "paid" | "pending" | "late" | "card" | "planned" | "no
 export type FixedInitial = {
   id: string;
   kind: FixedKind;
+  type: "INCOME" | "EXPENSE";
   description: string;
   categoryId: string | null;
   source: string;
@@ -64,12 +65,17 @@ export type FixedItem = {
   initial: FixedInitial;
 };
 
-/** Gastos fixos ativos do espaço e a situação de cada um no mês. */
-export async function getFixedExpenses(ctx: AppContext, month: string, limits: PlanLimits) {
+/** Gastos (ou receitas) fixos ativos do espaço e a situação de cada um no mês. */
+export async function getFixedExpenses(
+  ctx: AppContext,
+  month: string,
+  limits: PlanLimits,
+  type: "INCOME" | "EXPENSE" = "EXPENSE",
+) {
   const today = todayISO();
   const current = today.slice(0, 7);
   const recs = await db.recurrence.findMany({
-    where: { spaceId: ctx.spaceId, active: true, type: "EXPENSE" },
+    where: { spaceId: ctx.spaceId, active: true, type },
     include: {
       category: { select: { name: true, icon: true, color: true } },
       account: { select: { name: true } },
@@ -151,6 +157,7 @@ export async function getFixedExpenses(ctx: AppContext, month: string, limits: P
       initial: {
         id: r.id,
         kind: r.kind,
+        type,
         description: r.description,
         categoryId: r.categoryId,
         source: r.cardId ? `card:${r.cardId}` : `acc:${r.accountId}`,

@@ -44,7 +44,7 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
     getMonthTotals(ctx.spaceId, month),
     getMonthTotals(ctx.spaceId, addMonths(month, -1)),
     getCategoryBreakdown(ctx.spaceId, monthRange(month), type),
-    isExpense ? getFixedExpenses(ctx, month, limits) : null,
+    getFixedExpenses(ctx, month, limits, type),
   ]);
 
   const total = isExpense ? totals.expense : totals.income;
@@ -107,7 +107,7 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
         />
       </div>
 
-      {fixed ? <FixedExpenses data={fixed} options={options} /> : null}
+      <FixedExpenses data={fixed} options={options} type={type} />
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[1fr_340px]">
         <Card className="overflow-hidden">

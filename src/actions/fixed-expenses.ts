@@ -69,7 +69,9 @@ export async function saveFixedExpenseAction(_prev: ActionResult, formData: Form
   const existing = id ? await db.recurrence.findFirst({ where: { id, spaceId: ctx.spaceId } }) : null;
   if (id && !existing) return fail("Gasto fixo não encontrado.");
   if (existing && !canModify(ctx, existing.createdById)) return fail("Apenas o host ou quem criou pode editar este gasto fixo.");
-  const kind = existing?.kind ?? (formData.get("kind") === "FINANCING" ? "FINANCING" : "BILL");
+  // Receita fixa (salário, aluguel recebido...) ou gasto fixo.
+  const type = existing ? (existing.type === "INCOME" ? "INCOME" : "EXPENSE") : formData.get("type") === "INCOME" ? "INCOME" : "EXPENSE";
+  const kind = existing?.kind ?? (formData.get("kind") === "FINANCING" && type === "EXPENSE" ? "FINANCING" : "BILL");
 
   const common = CommonSchema.safeParse({
     description: formData.get("description") ?? "",
@@ -117,7 +119,7 @@ export async function saveFixedExpenseAction(_prev: ActionResult, formData: Form
     const acc = await db.account.findFirst({ where: { id: refId, spaceId: ctx.spaceId }, select: { id: true } });
     if (!acc) return fail("Conta inválida.", { source: "Conta inválida." });
     accountId = acc.id;
-  } else if (sourceKind === "card" && kind !== "FINANCING") {
+  } else if (sourceKind === "card" && kind !== "FINANCING" && type === "EXPENSE") {
     card = await db.creditCard.findFirst({
       where: { id: refId, spaceId: ctx.spaceId },
       select: { id: true, closingDay: true, dueDay: true },
@@ -130,7 +132,7 @@ export async function saveFixedExpenseAction(_prev: ActionResult, formData: Form
   let categoryId: string | null = null;
   if (data.categoryId) {
     const cat = await db.category.findFirst({
-      where: { id: data.categoryId, spaceId: ctx.spaceId, kind: "EXPENSE" },
+      where: { id: data.categoryId, spaceId: ctx.spaceId, kind: type },
       select: { id: true },
     });
     if (!cat) return fail("Categoria inválida.", { categoryId: "Categoria inválida." });
@@ -242,7 +244,7 @@ export async function saveFixedExpenseAction(_prev: ActionResult, formData: Form
       }),
     );
     revalidateAll();
-    return ok(kind === "FINANCING" ? "Financiamento atualizado." : "Gasto fixo atualizado.");
+    return ok(kind === "FINANCING" ? "Financiamento atualizado." : type === "INCOME" ? "Receita fixa atualizada." : "Gasto fixo atualizado.");
   }
 
   if (kind === "FINANCING") {
@@ -301,6 +303,7 @@ export async function saveFixedExpenseAction(_prev: ActionResult, formData: Form
       ...common_,
       spaceId: ctx.spaceId,
       kind: "BILL",
+      type,
       amountCents: data.amount,
       startDate: dateFromISO(dateInMonth(startMonth, b.dueDay)),
       createdById: ctx.user.id,
@@ -308,5 +311,7 @@ export async function saveFixedExpenseAction(_prev: ActionResult, formData: Form
   });
   await syncRecurrences(ctx.spaceId);
   revalidateAll();
-  return ok("Gasto fixo criado. Ele aparece todo mês até você encerrar.");
+  return ok(
+    type === "INCOME" ? "Receita fixa criada. Ela aparece todo mês até você encerrar." : "Gasto fixo criado. Ele aparece todo mês até você encerrar.",
+  );
 }

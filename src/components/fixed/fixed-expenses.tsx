@@ -40,8 +40,27 @@ const STATUS: Record<FixedStatus, { label: string; tone: "success" | "warning" |
 const dayMonth = (iso: string) => iso.split("-").reverse().slice(0, 2).join("/");
 
 const KIND_NAME = { SUBSCRIPTION: "assinatura", BILL: "gasto fixo", FINANCING: "financiamento" } as const;
+const kindName = (item: FixedItem) => (item.initial.type === "INCOME" ? "receita fixa" : KIND_NAME[item.kind]);
 
-export function FixedExpenses({ data, options }: { data: FixedExpenses; options: FormOptions }) {
+/** Nas receitas, "pago" vira "recebido" e "falta pagar" vira "a receber". */
+function statusFor(status: FixedStatus, income: boolean) {
+  const s = STATUS[status];
+  if (!income) return s;
+  if (status === "paid") return { ...s, label: "Recebido" };
+  if (status === "pending") return { ...s, label: "A receber" };
+  return s;
+}
+
+export function FixedExpenses({
+  data,
+  options,
+  type = "EXPENSE",
+}: {
+  data: FixedExpenses;
+  options: FormOptions;
+  type?: "INCOME" | "EXPENSE";
+}) {
+  const income = type === "INCOME";
   const [creating, setCreating] = useState<null | "choose" | "BILL" | "FINANCING">(null);
   const [editing, setEditing] = useState<FixedItem | null>(null);
   const [ending, setEnding] = useState<FixedItem | null>(null);
@@ -70,28 +89,30 @@ export function FixedExpenses({ data, options }: { data: FixedExpenses; options:
   }
 
   const newButton = (
-    <Button size="sm" variant="secondary" onClick={() => setCreating("choose")}>
+    <Button size="sm" variant="secondary" onClick={() => setCreating(income ? "BILL" : "choose")}>
       <Plus />
-      Novo gasto fixo
+      {income ? "Nova receita fixa" : "Novo gasto fixo"}
     </Button>
   );
 
   return (
     <Card className="mt-6 overflow-hidden">
       <CardHeader
-        title="Gastos fixos"
+        title={income ? "Receitas fixas" : "Gastos fixos"}
         description={
           items.length ? (
             <>
               {formatBRL(summary.totalCents)} no mês ·{" "}
               {summary.pendingCents > 0 ? (
                 <span className={cn(summary.lateCount > 0 ? "text-danger" : "text-warning", "font-medium")}>
-                  falta pagar {formatBRL(summary.pendingCents)}
+                  falta {income ? "receber" : "pagar"} {formatBRL(summary.pendingCents)}
                 </span>
               ) : (
-                <span className="font-medium text-success">tudo pago</span>
+                <span className="font-medium text-success">{income ? "tudo recebido" : "tudo pago"}</span>
               )}
             </>
+          ) : income ? (
+            "Entradas que se repetem todo mês."
           ) : (
             "Contas que se repetem todo mês e financiamentos."
           )
@@ -101,13 +122,14 @@ export function FixedExpenses({ data, options }: { data: FixedExpenses; options:
 
       {items.length === 0 ? (
         <p className="px-5 pb-5 pt-3 text-[13px] text-muted">
-          Cadastre água, luz, internet, aluguel e financiamentos (casa, carro). Todo mês eles aparecem aqui e em Despesas, e você
-          vê na hora o que já pagou e o que falta pagar.
+          {income
+            ? "Cadastre salário, aluguel que você recebe, pensão e outras entradas que se repetem. Todo mês elas aparecem aqui e em Receitas, e você vê na hora o que já recebeu e o que falta receber."
+            : "Cadastre água, luz, internet, aluguel e financiamentos (casa, carro). Todo mês eles aparecem aqui e em Despesas, e você vê na hora o que já pagou e o que falta pagar."}
         </p>
       ) : (
         <ul className="mt-3 divide-y divide-border border-t border-border">
           {items.map((item) => {
-            const status = STATUS[item.status];
+            const status = statusFor(item.status, income);
             const canPay = item.canEdit && !!item.txId && item.source?.kind === "acc";
             const showPay = canPay && item.status !== "paid";
             const f = item.financing;
@@ -123,7 +145,7 @@ export function FixedExpenses({ data, options }: { data: FixedExpenses; options:
                     </Badge>
                     <span>
                       {f ? <>Parcela {f.number} de {f.total} · </> : null}
-                      {item.status === "card" ? "cobrado em" : "vence em"} {dayMonth(item.date)}
+                      {item.status === "card" ? "cobrado em" : income ? "entra em" : "vence em"} {dayMonth(item.date)}
                       {item.source ? (
                         <>
                           {" "}· {item.source.kind === "card" ? "Cartão " : ""}
@@ -157,7 +179,7 @@ export function FixedExpenses({ data, options }: { data: FixedExpenses; options:
                   ) : null}
                   {showPay ? (
                     <div className="mt-2 sm:hidden">
-                      <PayButton busy={busyId === item.id} onClick={() => togglePaid(item)} />
+                      <PayButton busy={busyId === item.id} onClick={() => togglePaid(item)} label={income ? "Recebi" : "Paguei"} />
                     </div>
                   ) : null}
                 </div>
@@ -165,7 +187,7 @@ export function FixedExpenses({ data, options }: { data: FixedExpenses; options:
                   <span className="tabular text-[14px] font-semibold text-fg">{formatBRL(item.amountCents)}</span>
                   {showPay ? (
                     <div className="hidden sm:block">
-                      <PayButton busy={busyId === item.id} onClick={() => togglePaid(item)} />
+                      <PayButton busy={busyId === item.id} onClick={() => togglePaid(item)} label={income ? "Recebi" : "Paguei"} />
                     </div>
                   ) : null}
                 </div>
@@ -174,13 +196,13 @@ export function FixedExpenses({ data, options }: { data: FixedExpenses; options:
                     items={[
                       { label: "Editar", icon: <Pencil />, onSelect: () => setEditing(item), hidden: !item.canEdit },
                       {
-                        label: "Desmarcar pagamento",
+                        label: income ? "Desmarcar recebimento" : "Desmarcar pagamento",
                         icon: <CircleDashed />,
                         onSelect: () => togglePaid(item),
                         hidden: !canPay || item.status !== "paid",
                       },
                       {
-                        label: item.kind === "SUBSCRIPTION" ? "Cancelar assinatura" : `Encerrar ${KIND_NAME[item.kind]}`,
+                        label: item.kind === "SUBSCRIPTION" ? "Cancelar assinatura" : `Encerrar ${kindName(item)}`,
                         icon: <XCircle />,
                         danger: true,
                         onSelect: () => setEnding(item),
@@ -198,7 +220,9 @@ export function FixedExpenses({ data, options }: { data: FixedExpenses; options:
       <Modal
         open={!!creating}
         onClose={() => setCreating(null)}
-        title={creating === "FINANCING" ? "Novo financiamento" : creating === "BILL" ? "Nova conta do mês" : "Novo gasto fixo"}
+        title={
+          income ? "Nova receita fixa" : creating === "FINANCING" ? "Novo financiamento" : creating === "BILL" ? "Nova conta do mês" : "Novo gasto fixo"
+        }
       >
         {creating === "choose" ? (
           <div className="grid gap-2.5">
@@ -216,20 +240,32 @@ export function FixedExpenses({ data, options }: { data: FixedExpenses; options:
             />
           </div>
         ) : creating ? (
-          <FixedExpenseForm kind={creating} options={options} onDone={() => setCreating(null)} onBack={() => setCreating("choose")} />
+          <FixedExpenseForm
+            kind={creating}
+            type={type}
+            options={options}
+            onDone={() => setCreating(null)}
+            onBack={income ? undefined : () => setCreating("choose")}
+          />
         ) : null}
       </Modal>
 
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing ? `Editar ${KIND_NAME[editing.kind]}` : ""}>
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing ? `Editar ${kindName(editing)}` : ""}>
         {editing ? (
-          <FixedExpenseForm kind={editing.kind} options={options} initial={editing.initial} onDone={() => setEditing(null)} />
+          <FixedExpenseForm
+            kind={editing.kind}
+            type={type}
+            options={options}
+            initial={editing.initial}
+            onDone={() => setEditing(null)}
+          />
         ) : null}
       </Modal>
 
       <Modal
         open={!!ending}
         onClose={() => setEnding(null)}
-        title={ending?.kind === "SUBSCRIPTION" ? "Cancelar assinatura" : `Encerrar ${ending ? KIND_NAME[ending.kind] : ""}`}
+        title={ending?.kind === "SUBSCRIPTION" ? "Cancelar assinatura" : `Encerrar ${ending ? kindName(ending) : ""}`}
         size="sm"
       >
         {ending ? (
@@ -255,11 +291,11 @@ export function FixedExpenses({ data, options }: { data: FixedExpenses; options:
   );
 }
 
-function PayButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+function PayButton({ busy, onClick, label }: { busy: boolean; onClick: () => void; label: string }) {
   return (
     <Button size="sm" variant="outline" className="h-7 px-2.5" disabled={busy} onClick={onClick}>
       {busy ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
-      Paguei
+      {label}
     </Button>
   );
 }
