@@ -125,6 +125,8 @@ O produto, os preços e a configuração do portal são criados automaticamente 
 
 Para **vender de verdade**, conclua a ativação da conta na Stripe, repita os passos 1 a 6 no modo de produção (chave `sk_live_...` e um novo webhook) e faça um novo deploy. O que foi assinado ou pago no modo de teste não vale em produção: cada pessoa começa do zero na primeira compra real.
 
+**Trocar de conta da Stripe:** na conta nova, siga os passos 1 a 5 (chave secreta, webhook, segredo do webhook e formas de pagamento), troque `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET` na Vercel e faça o **Redeploy**. Na conta antiga, apague o webhook do site. O produto, os preços e o portal são criados sozinhos na conta nova; cupons e códigos promocionais precisam ser criados de novo. Assinaturas não passam de uma conta para a outra: se alguém tinha cliente na conta antiga, o app percebe isso na próxima compra (ou em **Gerenciar assinatura**) e a pessoa começa do zero na conta nova.
+
 **Famílias que já existem** ficam sem Premium quando a cobrança é ligada, até o host assinar. Para deixar você mesmo (ou alguém) com o Premium sem custo, crie na Stripe um **cupom de 100% com duração "para sempre"** e um **código promocional**, e use o código no checkout. Nesse caso o cartão nem é pedido.
 
 ## Rodar no computador

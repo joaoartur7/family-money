@@ -10,7 +10,7 @@ import {
   subscriptionIsActive,
 } from "@/lib/billing/access";
 import { isBillingInterval } from "@/lib/billing/plans";
-import { stripe } from "@/lib/billing/stripe";
+import { isStripeError, stripe } from "@/lib/billing/stripe";
 
 type Tx = Prisma.TransactionClient;
 
@@ -21,6 +21,17 @@ function currentMode(): BillingMode {
   return mode;
 }
 
+/** Campos do plano que só valem na conta e no modo da Stripe em que foram criados. */
+const CLEARED_STRIPE_DATA = {
+  stripeCustomerId: null,
+  stripeSubscriptionId: null,
+  status: null,
+  interval: null,
+  currentPeriodEnd: null,
+  cancelAtPeriodEnd: false,
+  prepaidUntil: null,
+} as const;
+
 /**
  * Quando o site troca de modo (ex.: das chaves de teste para as de produção),
  * descarta o cliente, a assinatura e os pagamentos do modo anterior.
@@ -29,19 +40,7 @@ async function adoptMode(client: Tx | typeof db, plan: { id: string; mode: strin
   if (plan.mode === mode) return;
   if (plan.mode) {
     await client.planPayment.deleteMany({ where: { planId: plan.id } });
-    await client.familyPlan.update({
-      where: { id: plan.id },
-      data: {
-        mode,
-        stripeCustomerId: null,
-        stripeSubscriptionId: null,
-        status: null,
-        interval: null,
-        currentPeriodEnd: null,
-        cancelAtPeriodEnd: false,
-        prepaidUntil: null,
-      },
-    });
+    await client.familyPlan.update({ where: { id: plan.id }, data: { mode, ...CLEARED_STRIPE_DATA } });
   } else {
     await client.familyPlan.update({ where: { id: plan.id }, data: { mode } });
   }
@@ -82,17 +81,39 @@ async function planInCurrentMode(spaceId: string) {
   return db.familyPlan.findUniqueOrThrow({ where: { id: plan.id } });
 }
 
-/** Cliente da Stripe da pessoa (criado na primeira compra). */
+/** O cliente existe na conta da Stripe em uso (e não foi excluído)? */
+async function customerExists(customerId: string) {
+  try {
+    const customer = await stripe().customers.retrieve(customerId);
+    return !("deleted" in customer && customer.deleted);
+  } catch (error) {
+    if (isStripeError(error, "resource_missing")) return false;
+    throw error;
+  }
+}
+
+/**
+ * Cliente da Stripe da pessoa (criado na primeira compra). Se o cliente
+ * guardado não existe mais na Stripe (por exemplo, o site passou a usar outra
+ * conta), o que estava guardado deixa de valer e um cliente novo é criado:
+ * `replaced` avisa quando isso acontece.
+ */
 export async function getOrCreateCustomer(spaceId: string, user: { id: string; name: string; email: string }) {
-  const plan = await planInCurrentMode(spaceId);
-  if (plan.stripeCustomerId) return { plan, customerId: plan.stripeCustomerId };
+  let plan = await planInCurrentMode(spaceId);
+  let replaced = false;
+  if (plan.stripeCustomerId) {
+    if (await customerExists(plan.stripeCustomerId)) return { plan, customerId: plan.stripeCustomerId, replaced };
+    await db.planPayment.deleteMany({ where: { planId: plan.id } });
+    plan = await db.familyPlan.update({ where: { id: plan.id }, data: CLEARED_STRIPE_DATA });
+    replaced = true;
+  }
   const customer = await stripe().customers.create({
     name: user.name,
     email: user.email,
     metadata: { spaceId, userId: user.id },
   });
   const updated = await db.familyPlan.update({ where: { id: plan.id }, data: { stripeCustomerId: customer.id } });
-  return { plan: updated, customerId: customer.id };
+  return { plan: updated, customerId: customer.id, replaced };
 }
 
 async function findPlanForSubscription(sub: Stripe.Subscription, spaceIdHint?: string | null) {

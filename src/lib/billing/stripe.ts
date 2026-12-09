@@ -20,7 +20,7 @@ export const PRODUCT_ID = "family_money_premium";
 
 const priceCache = new Map<string, string>();
 
-function isStripeError(error: unknown, code: string) {
+export function isStripeError(error: unknown, code: string) {
   return error instanceof Stripe.errors.StripeError && error.code === code;
 }
 

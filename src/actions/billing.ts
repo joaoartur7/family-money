@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getContext } from "@/lib/auth";
 import { fail, type ActionResult } from "@/lib/action";
@@ -65,7 +66,12 @@ export async function openBillingPortalAction(): Promise<ActionResult> {
   let url: string;
   try {
     const base = await appBaseUrl();
-    const { customerId } = await getOrCreateCustomer(spaceId, ctx.user);
+    const { customerId, replaced } = await getOrCreateCustomer(spaceId, ctx.user);
+    if (replaced) {
+      // A assinatura guardada era de outra conta da Stripe e foi descartada.
+      revalidatePath("/", "layout");
+      return fail("Não encontramos a sua assinatura na Stripe. Escolha um plano para assinar de novo.");
+    }
     const session = await stripe().billingPortal.sessions.create({
       customer: customerId,
       configuration: await getPortalConfigurationId(base),
