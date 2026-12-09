@@ -58,31 +58,25 @@ jobs:
           name: instalador-${{ matrix.name }}
           path: ${{ matrix.files }}
           if-no-files-found: error
-
-  release:
-    name: Publicar
-    needs: build
-    # Só a branch principal publica; as outras apenas testam a montagem.
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: instalador-*
-          path: out
-          merge-multiple: true
+      # Cada sistema publica o seu instalador assim que fica pronto: se a
+      # máquina de um deles faltar no GitHub, os outros saem mesmo assim e o
+      # arquivo anterior daquele sistema continua na versão.
+      # Só a branch principal publica; as outras apenas testam a montagem.
       - name: Publicar no GitHub Releases
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        shell: bash
+        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
+          FILES: ${{ matrix.files }}
         run: |
           VERSION=$(node -p "require('./desktop/package.json').version")
           TAG="desktop-v$VERSION"
-          ls -la out
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" out/* --clobber
-          else
-            gh release create "$TAG" out/* --target "$GITHUB_SHA" --latest \
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --latest \
               --title "Prospéra System $VERSION para computador" \
-              --notes "Instaladores do app de computador do Prospéra System: Windows (.exe), Mac (.dmg para Apple Silicon e Intel) e Linux (.deb e AppImage). Baixe pela página Baixar o app, no site."
+              --notes "Instaladores do app de computador do Prospéra System: Windows (.exe), Mac (.dmg para Apple Silicon e Intel) e Linux (.deb e AppImage). Baixe pela página Baixar o app, no site." \
+              || gh release view "$TAG" >/dev/null
           fi
+          ls -la $FILES
+          gh release upload "$TAG" $FILES --clobber
