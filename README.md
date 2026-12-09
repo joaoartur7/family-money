@@ -19,7 +19,7 @@
 | Módulo | O que faz |
 | --- | --- |
 | **Dashboard** | Saldo em contas, receitas e despesas do mês (com variação contra o mês anterior), patrimônio líquido, fluxo de caixa de 6 meses, gastos por categoria, últimas movimentações, próximos vencimentos, orçamento e metas. |
-| **Despesas** | Registro e categorização de gastos, pagos com conta ou cartão, com status pago/a pagar, filtros (categoria, conta/cartão, membro, status, busca) e resumo por categoria. |
+| **Despesas** | Registro e categorização de gastos, pagos com conta ou cartão, com status pago/a pagar, filtros (categoria, conta/cartão, membro, status, busca) e resumo por categoria. **Gastos fixos**: contas do mês (água, luz, internet, aluguel) que aparecem todo mês como "a pagar" até serem marcadas como pagas, e financiamentos (casa, carro) com valor total, entrada, parcelas fixas, SAC ou reajustadas, parcelas já pagas e quanto falta. |
 | **Receitas** | Salários, rendimentos, freelas e outras entradas, com recebido/a receber. |
 | **Planejamento** | Orçamento mensal com limite por categoria, alertas de atenção (≥ 80%) e estouro, "copiar mês anterior" e lista de gastos sem limite. |
 | **Contas** | Conta corrente, poupança, investimentos, carteira e outras; saldo calculado a partir dos lançamentos, transferências entre contas e arquivamento. |

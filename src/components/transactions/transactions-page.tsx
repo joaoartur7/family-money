@@ -16,6 +16,8 @@ import { CategoryIcon } from "@/components/category-icon";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
 import { TransactionList } from "@/components/transactions/transaction-list";
 import { FilterBar } from "@/components/transactions/filter-bar";
+import { FixedExpenses } from "@/components/fixed/fixed-expenses";
+import { getFixedExpenses } from "@/lib/fixed-expenses";
 
 type SP = Record<string, string | string[] | undefined>;
 const str = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
@@ -35,18 +37,20 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
     status: status === "paid" || status === "pending" ? status : undefined,
   } as const;
 
-  const [options, rows, totals, prevTotals, breakdown] = await Promise.all([
+  const limits = await getPlanLimits();
+  const [options, rows, totals, prevTotals, breakdown, fixed] = await Promise.all([
     getFormOptions(ctx),
     listTransactions(ctx.spaceId, { type, month, ...filters }),
     getMonthTotals(ctx.spaceId, month),
     getMonthTotals(ctx.spaceId, addMonths(month, -1)),
     getCategoryBreakdown(ctx.spaceId, monthRange(month), type),
+    isExpense ? getFixedExpenses(ctx, month, limits) : null,
   ]);
 
   const total = isExpense ? totals.expense : totals.income;
   const pending = isExpense ? totals.expensePending : totals.incomePending;
   const prev = isExpense ? prevTotals.expense : prevTotals.income;
-  const items = serializeTransactions(rows, ctx, await getPlanLimits());
+  const items = serializeTransactions(rows, ctx, limits);
   const filtered = Object.values(filters).some(Boolean);
   const filteredSum = rows.reduce((s, r) => s + r.amountCents, 0);
 
@@ -102,6 +106,8 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
           hint={pending > 0 ? "Pendentes neste mês" : "Nada pendente"}
         />
       </div>
+
+      {fixed ? <FixedExpenses data={fixed} options={options} /> : null}
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[1fr_340px]">
         <Card className="overflow-hidden">

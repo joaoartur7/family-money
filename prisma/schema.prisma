@@ -115,6 +115,7 @@ model Account {
   incomingTransfer Transaction[]    @relation("TransactionToAccount")
   invoicePayments  InvoicePayment[]
   cards            CreditCard[]     @relation("CardPaymentAccount")
+  recurrences      Recurrence[]
 
   @@index([spaceId])
 }
@@ -206,33 +207,73 @@ model Transaction {
 
 /// Assinatura no cartão (streaming, academia...): gera uma cobrança por mês na
 /// fatura do cartão até ser cancelada.
+/// Tipo de gasto que se repete todo mês.
+enum RecurrenceKind {
+  SUBSCRIPTION // assinatura no cartão (streaming, academia...)
+  BILL // conta do mês: água, luz, internet, aluguel...
+  FINANCING // financiamento de um bem: casa, carro...
+}
+
+/// Como funcionam as parcelas de um financiamento.
+enum InstallmentMode {
+  FIXED // mesmo valor todo mês
+  SAC // diminuem um pouco todo mês
+  ADJUSTABLE // reajustadas por um índice; a pessoa atualiza o valor
+}
+
+enum AssetType {
+  HOUSE
+  CAR
+  MOTORCYCLE
+  LAND
+  OTHER
+}
+
 model Recurrence {
   id          String          @id @default(cuid())
   spaceId     String
+  kind        RecurrenceKind  @default(SUBSCRIPTION)
   type        TransactionType @default(EXPENSE)
   description String
+  /// Valor da cobrança no primeiro mês (no SAC, as próximas diminuem).
   amountCents Int
   categoryId  String?
-  cardId      String
+  /// Paga no cartão (entra na fatura) ou numa conta (fica "a pagar" até ser marcada como paga).
+  cardId      String?
+  accountId   String?
   memberId    String?
   notes       String?
   /// Data da primeira cobrança; as próximas caem no mesmo dia de cada mês.
   startDate   DateTime
   /// Último mês ("YYYY-MM") já lançado.
   lastMonth   String?
+
+  // Financiamento
+  assetType              AssetType?
+  totalValueCents        Int? // valor do bem
+  downPaymentCents       Int? // entrada
+  installmentTotal       Int? // número total de parcelas
+  paidInstallmentsBefore Int? // parcelas já pagas antes do cadastro
+  paidBeforeCents        Int? // quanto já tinha pago no cadastro (entrada + parcelas)
+  installmentMode        InstallmentMode?
+  annualRateBp           Int? // juros ao ano, em centésimos de % (SAC)
+  monthlyDecreaseCents   Int? // quanto a parcela cai por mês (SAC)
+
   active      Boolean         @default(true)
   canceledAt  DateTime?
   createdById String?
   createdAt   DateTime        @default(now())
 
   space        Space         @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  card         CreditCard    @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  card         CreditCard?   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  account      Account?      @relation(fields: [accountId], references: [id], onDelete: Cascade)
   category     Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   member       User?         @relation("RecurrenceMember", fields: [memberId], references: [id], onDelete: SetNull)
   transactions Transaction[]
 
   @@index([spaceId, active])
   @@index([cardId])
+  @@index([accountId])
 }
 
 model InvoicePayment {

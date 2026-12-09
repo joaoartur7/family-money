@@ -1,33 +1,21 @@
 import { db } from "@/lib/db";
-import { addMonths, addMonthsToISODate, dateFromISO, invoiceMonthFor, monthsBetween, todayISO, toISODate } from "@/lib/dates";
+import { dateFromISO, invoiceMonthFor, todayISO, toISODate } from "@/lib/dates";
+import { amountAt, installmentNumberAt, monthIndex, monthsToGenerate, occurrenceDate } from "@/lib/recurrence-math";
+
+export * from "@/lib/recurrence-math";
 
 /**
- * Assinaturas no cartão (streaming, academia...): cada uma gera uma cobrança
- * por mês, no mesmo dia da primeira, até ser cancelada. As cobranças são
- * lançadas até o mês atual; os meses seguintes entram quando chegarem, para
- * não ocupar o limite do cartão antes da hora.
+ * Gastos que se repetem todo mês: assinaturas no cartão, contas do mês
+ * (água, luz, aluguel...) e financiamentos (casa, carro...). Cada um gera um
+ * lançamento por mês, no mesmo dia, até ser encerrado (ou, no financiamento,
+ * até a última parcela). Os lançamentos são criados até o mês atual; os
+ * meses seguintes entram quando chegarem.
+ *
+ * No cartão, a cobrança entra direto na fatura. Numa conta, fica "a pagar"
+ * até a pessoa marcar como paga.
  */
 
-/** No máximo quantos meses para trás uma assinatura nova é lançada. */
-export const MAX_BACKFILL_MONTHS = 24;
-
-/** Meses que ainda faltam lançar (do mês seguinte ao último até o atual). */
-export function monthsToGenerate(startMonth: string, lastMonth: string | null, currentMonth: string) {
-  const floor = addMonths(currentMonth, -(MAX_BACKFILL_MONTHS - 1));
-  let from = lastMonth ? addMonths(lastMonth, 1) : startMonth;
-  if (from < floor) from = floor;
-  return monthsBetween(from, currentMonth);
-}
-
-/** Data da cobrança num mês: o dia da primeira cobrança (ou o último dia do mês). */
-export function occurrenceDate(startISO: string, month: string) {
-  const startMonth = startISO.slice(0, 7);
-  const [sy, sm] = startMonth.split("-").map(Number);
-  const [y, m] = month.split("-").map(Number);
-  return addMonthsToISODate(startISO, (y - sy) * 12 + (m - sm));
-}
-
-/** Lança as cobranças pendentes das assinaturas ativas do espaço. Idempotente. */
+/** Lança as cobranças pendentes dos gastos que se repetem no espaço. Idempotente. */
 export async function syncRecurrences(spaceId: string, today = todayISO()) {
   const current = today.slice(0, 7);
   const due = await db.recurrence.findMany({
@@ -36,30 +24,39 @@ export async function syncRecurrences(spaceId: string, today = todayISO()) {
   });
   for (const r of due) {
     const startISO = toISODate(r.startDate);
-    const months = monthsToGenerate(startISO.slice(0, 7), r.lastMonth, current);
+    const startMonth = startISO.slice(0, 7);
+    let months = monthsToGenerate(startMonth, r.lastMonth, current);
     if (months.length === 0) continue;
+    const before = r.paidInstallmentsBefore ?? 0;
+    const total = r.kind === "FINANCING" ? r.installmentTotal : null;
+    if (total) months = months.filter((m) => installmentNumberAt(before, monthIndex(startMonth, m)) <= total);
     const rows = months.map((month) => {
       const date = occurrenceDate(startISO, month);
+      const index = monthIndex(startMonth, month);
       return {
         spaceId: r.spaceId,
         type: r.type,
         description: r.description,
-        amountCents: r.amountCents,
+        amountCents: amountAt(r, index),
         date: dateFromISO(date),
-        paid: true,
+        // No cartão a cobrança já entra na fatura; numa conta fica "a pagar".
+        paid: Boolean(r.cardId),
         notes: r.notes,
         categoryId: r.categoryId,
         cardId: r.cardId,
-        invoiceMonth: invoiceMonthFor(date, r.card.closingDay, r.card.dueDay),
+        accountId: r.cardId ? null : r.accountId,
+        invoiceMonth: r.card ? invoiceMonthFor(date, r.card.closingDay, r.card.dueDay) : null,
+        installmentNumber: total ? installmentNumberAt(before, index) : null,
+        installmentTotal: total,
         recurrenceId: r.id,
         recurrenceMonth: month,
         memberId: r.memberId,
         createdById: r.createdById,
       };
     });
-    // skipDuplicates + índice único (assinatura, mês): duas abas ao mesmo tempo não duplicam a cobrança.
+    // skipDuplicates + índice único (gasto, mês): duas abas ao mesmo tempo não duplicam a cobrança.
     await db.$transaction([
-      db.transaction.createMany({ data: rows, skipDuplicates: true }),
+      ...(rows.length ? [db.transaction.createMany({ data: rows, skipDuplicates: true })] : []),
       db.recurrence.update({ where: { id: r.id }, data: { lastMonth: current } }),
     ]);
   }

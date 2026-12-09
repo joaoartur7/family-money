@@ -120,10 +120,10 @@ export function TransactionList({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="truncate text-[14px] font-medium text-fg">{item.description}</span>
-                        {item.recurrence?.active ? (
+                        {item.recurrence?.active && item.recurrence.kind !== "FINANCING" ? (
                           <Badge tone="primary">
                             <Repeat />
-                            Assinatura
+                            {item.recurrence.kind === "SUBSCRIPTION" ? "Assinatura" : "Fixo"}
                           </Badge>
                         ) : null}
                         {item.installmentTotal ? (
@@ -199,7 +199,7 @@ export function TransactionList({
                               hidden: isTransfer || item.source?.kind === "card" || item.locked,
                             },
                             {
-                              label: "Cancelar assinatura",
+                              label: item.recurrence?.kind === "SUBSCRIPTION" ? "Cancelar assinatura" : item.recurrence?.kind === "FINANCING" ? "Encerrar financiamento" : "Encerrar gasto fixo",
                               icon: <XCircle />,
                               onSelect: () => setCanceling(item),
                               hidden: !item.canEdit || !item.recurrence?.active,
@@ -259,7 +259,11 @@ export function TransactionList({
                 </>
               )}{" "}
               Essa ação não pode ser desfeita.
-              {deleting.item.recurrence?.active ? " As próximas cobranças da assinatura continuam; para pará-las, use “Cancelar assinatura”." : ""}
+              {deleting.item.recurrence?.active
+                ? deleting.item.recurrence.kind === "SUBSCRIPTION"
+                  ? " As próximas cobranças da assinatura continuam; para pará-las, use “Cancelar assinatura”."
+                  : " Os próximos meses continuam aparecendo; para pará-los, encerre o gasto fixo."
+                : ""}
             </p>
             <FormError>{error}</FormError>
             <div className="flex justify-end gap-2">
@@ -275,12 +279,17 @@ export function TransactionList({
         ) : null}
       </Modal>
 
-      <Modal open={!!canceling} onClose={() => setCanceling(null)} title="Cancelar assinatura" size="sm">
+      <Modal
+        open={!!canceling}
+        onClose={() => setCanceling(null)}
+        title={canceling?.recurrence?.kind === "SUBSCRIPTION" ? "Cancelar assinatura" : "Encerrar gasto fixo"}
+        size="sm"
+      >
         {canceling ? (
           <div className="space-y-4">
             <p className="text-sm text-muted">
-              As próximas cobranças de <strong className="text-fg">{canceling.description}</strong> não serão mais lançadas no
-              cartão. As que já entraram nas faturas continuam no histórico.
+              Os próximos meses de <strong className="text-fg">{canceling.description}</strong> não serão mais lançados. O que já
+              foi lançado continua no histórico.
             </p>
             <FormError>{error}</FormError>
             <div className="flex justify-end gap-2">
@@ -289,7 +298,7 @@ export function TransactionList({
               </Button>
               <Button variant="danger" onClick={confirmCancel} disabled={pending}>
                 {pending ? <Loader2 className="animate-spin" /> : null}
-                Cancelar assinatura
+                {canceling.recurrence?.kind === "SUBSCRIPTION" ? "Cancelar assinatura" : "Encerrar"}
               </Button>
             </div>
           </div>

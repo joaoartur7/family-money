@@ -188,7 +188,7 @@ export default async function CardDetailPage({ params, searchParams }: PageProps
           {subscriptions.length ? (
             <Card className="overflow-hidden">
               <CardHeader
-                title="Assinaturas neste cartão"
+                title="Assinaturas e gastos fixos neste cartão"
                 description={`${formatBRL(subscriptions.reduce((s, r) => s + r.amountCents, 0))} por mês`}
               />
               <ul className="mt-3 divide-y divide-border">

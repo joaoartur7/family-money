@@ -29,8 +29,8 @@ export type TransactionInitial = {
   notes: string | null;
   installmentNumber: number | null;
   installmentTotal: number | null;
-  /** Cobrança de uma assinatura ativa no cartão. */
-  recurring?: boolean;
+  /** Cobrança de um gasto fixo ativo (assinatura, conta do mês ou financiamento). */
+  recurrenceKind?: "SUBSCRIPTION" | "BILL" | "FINANCING" | null;
 };
 
 const MAX_INSTALLMENTS = 48;
@@ -352,13 +352,22 @@ export function TransactionForm({
         </button>
       )}
 
-      {editing && initial?.recurring ? (
+      {editing && initial?.recurrenceKind === "SUBSCRIPTION" ? (
         <p className="text-[12px] text-muted">
           Esta compra é uma assinatura: as próximas cobranças também vão usar estes dados.
         </p>
       ) : null}
 
-      {editing && initial?.installmentTotal ? (
+      {editing && initial?.recurrenceKind === "BILL" ? (
+        <p className="text-[12px] text-muted">Este é um gasto fixo: os próximos meses também vão usar estes dados.</p>
+      ) : null}
+
+      {editing && initial?.recurrenceKind === "FINANCING" ? (
+        <p className="text-[12px] text-muted">
+          Parcela {initial.installmentNumber}/{initial.installmentTotal} de um financiamento: a mudança vale só para esta
+          parcela.
+        </p>
+      ) : editing && initial?.installmentTotal ? (
         <p className="text-[12px] text-muted">
           Editando a parcela {initial.installmentNumber}/{initial.installmentTotal}. As demais parcelas não mudam.
         </p>

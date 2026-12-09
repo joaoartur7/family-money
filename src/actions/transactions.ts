@@ -8,25 +8,10 @@ import { canModify, getContext } from "@/lib/auth";
 import { lockedReason } from "@/lib/limits";
 import { syncRecurrences } from "@/lib/recurrences";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
-import { MAX_CENTS, parseMoneyToCents, splitInstallments } from "@/lib/money";
-import { addMonths, addMonthsToISODate, dateFromISO, invoiceMonthFor, isValidISODate } from "@/lib/dates";
+import { splitInstallments } from "@/lib/money";
+import { addMonths, addMonthsToISODate, dateFromISO, invoiceMonthFor } from "@/lib/dates";
+import { dateField, moneyField } from "@/lib/form-fields";
 
-const moneyField = z
-  .string()
-  .transform((v, ctx) => {
-    const cents = parseMoneyToCents(v);
-    if (cents == null || cents <= 0) {
-      ctx.addIssue({ code: "custom", message: "Informe um valor maior que zero." });
-      return z.NEVER;
-    }
-    if (cents > MAX_CENTS) {
-      ctx.addIssue({ code: "custom", message: "Valor muito alto." });
-      return z.NEVER;
-    }
-    return cents;
-  });
-
-const dateField = z.string().refine(isValidISODate, { message: "Informe uma data válida." });
 
 const TransactionSchema = z.object({
   type: z.enum(["INCOME", "EXPENSE"]),
@@ -115,17 +100,19 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
     });
     if (blocked) return fail(blocked);
 
-    // Cobrança de uma assinatura ativa: as próximas também usam os novos dados.
+    // Cobrança de uma assinatura ou conta fixa ativa: os próximos meses também usam os novos dados.
+    // Numa parcela de financiamento, a mudança vale só para ela.
     if (existing.recurrenceId) {
       await db.recurrence.updateMany({
-        where: { id: existing.recurrenceId, active: true },
+        where: { id: existing.recurrenceId, active: true, kind: { not: "FINANCING" } },
         data: {
           description: base.description,
           amountCents: data.amount,
           categoryId,
           memberId,
           notes: base.notes,
-          ...(card ? { cardId: card.id } : {}),
+          cardId: card?.id ?? null,
+          accountId: card ? null : accountId,
         },
       });
     }
@@ -141,8 +128,8 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
         toAccountId: null,
         invoiceMonth: card ? invoiceMonthFor(data.date, card.closingDay, card.dueDay) : null,
         paid: card ? true : data.paid,
-        // Mudou de cartão para conta: deixa de ser parcela.
-        ...(card ? {} : { installmentGroupId: null, installmentNumber: null, installmentTotal: null }),
+        // Mudou de cartão para conta: deixa de ser parcela (a não ser que seja parcela de um financiamento).
+        ...(card || existing.recurrenceId ? {} : { installmentGroupId: null, installmentNumber: null, installmentTotal: null }),
       },
     });
     revalidateAll();
@@ -284,13 +271,19 @@ export async function saveTransferAction(_prev: ActionResult, formData: FormData
   return ok("Transferência registrada.");
 }
 
-/** Cancela uma assinatura no cartão: as cobranças já lançadas continuam no histórico. */
+/** Encerra uma assinatura, conta fixa ou financiamento: o que já foi lançado continua no histórico. */
 export async function cancelRecurrenceAction(id: string): Promise<ActionResult> {
   const ctx = await getContext();
   const rec = await db.recurrence.findFirst({ where: { id, spaceId: ctx.spaceId } });
-  if (!rec) return fail("Assinatura não encontrada.");
-  if (!canModify(ctx, rec.createdById)) return fail("Apenas o host ou quem criou pode cancelar esta assinatura.");
+  if (!rec) return fail("Gasto fixo não encontrado.");
+  if (!canModify(ctx, rec.createdById)) return fail("Apenas o host ou quem criou pode encerrar este gasto fixo.");
   if (rec.active) await db.recurrence.update({ where: { id }, data: { active: false, canceledAt: new Date() } });
   revalidateAll();
-  return ok("Assinatura cancelada. Os próximos meses não serão lançados.");
+  return ok(
+    rec.kind === "SUBSCRIPTION"
+      ? "Assinatura cancelada. Os próximos meses não serão lançados."
+      : rec.kind === "FINANCING"
+        ? "Financiamento encerrado. As próximas parcelas não serão lançadas."
+        : "Gasto fixo encerrado. Os próximos meses não serão lançados.",
+  );
 }
