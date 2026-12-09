@@ -109,7 +109,7 @@ function Pricing() {
       <div className="mx-auto max-w-4xl px-6 py-20">
         <h2 className="text-center text-2xl font-semibold tracking-tight sm:text-3xl">Comece grátis. Assine quando precisar de mais.</h2>
         <p className="mx-auto mt-3 max-w-lg text-center text-muted">
-          Use grátis para sempre, com limites. No Premium, só o host paga e todos da família usam sem limites.
+          Use grátis para sempre, com limites. Quem assina o Premium cria a família, e todos usam sem limites sem pagar nada.
         </p>
         <div className="mt-12 grid gap-4 md:grid-cols-2">
           <div className="flex flex-col rounded-2xl border border-border bg-surface p-7">
@@ -135,7 +135,7 @@ function Pricing() {
               <span className="text-base font-normal text-muted">/mês</span>
             </p>
             <p className="text-sm text-muted">
-              ou {formatBRL(PREMIUM.priceCents.year)}/ano ({yearlySavingsMonths()} meses grátis) · por família
+              ou {formatBRL(PREMIUM.priceCents.year)}/ano ({yearlySavingsMonths()} meses grátis) · família inclusa
             </p>
             <ul className="mb-7 mt-6 space-y-2.5">
               <PlanFeature>Tudo do plano Grátis</PlanFeature>

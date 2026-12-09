@@ -161,7 +161,7 @@ export function InviteCode({ code, isHost }: { code: string | null; isHost: bool
   );
 }
 
-export function MemberActions({ userId, name }: { userId: string; name: string }) {
+export function MemberActions({ userId, name, billing = false }: { userId: string; name: string; billing?: boolean }) {
   const [mode, setMode] = useState<"host" | "remove" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -190,6 +190,13 @@ export function MemberActions({ userId, name }: { userId: string; name: string }
             {mode === "host" ? (
               <>
                 <strong className="text-fg">{name}</strong> passará a ser o host da família e você se tornará membro. Só o host gerencia convites e membros.
+                {billing ? (
+                  <>
+                    {" "}
+                    A família passa a usar o Premium de <strong className="text-fg">{name}</strong>: se essa pessoa não tiver o
+                    Premium, os outros membros (incluindo você) ficam sem acesso até ela assinar.
+                  </>
+                ) : null}
               </>
             ) : (
               <>

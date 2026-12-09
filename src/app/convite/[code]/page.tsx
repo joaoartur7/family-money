@@ -9,8 +9,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { Card } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
 import { JoinFamilyForm } from "@/components/family/family-forms";
-import { billingMode } from "@/lib/billing/config";
-import { resolveAccess } from "@/lib/billing/access";
+import { getFamilyAccess } from "@/lib/billing/service";
 
 export const metadata: Metadata = { title: "Convite para família" };
 
@@ -22,13 +21,12 @@ export default async function InvitePage({ params }: PageProps<"/convite/[code]"
     db.space.findFirst({
       where: { inviteCode: code, type: "FAMILY" },
       include: {
-        plan: true,
         memberships: { include: { user: { select: { name: true } } }, orderBy: { joinedAt: "asc" } },
       },
     }),
   ]);
   const host = family?.memberships.find((m) => m.role === "HOST")?.user.name;
-  const acceptsMembers = family ? resolveAccess(family.plan, billingMode()).premium : false;
+  const acceptsMembers = family ? (await getFamilyAccess(family.id)).premium : false;
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">

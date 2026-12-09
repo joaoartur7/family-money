@@ -19,7 +19,8 @@ export default function TermsPage() {
       summary={
         <>
           <strong>Resumo:</strong> o Family Money organiza as finanças pessoais e da família. O plano Grátis tem limites. O
-          Premium é uma assinatura por família: o host paga e todos os membros usam sem limites. Você pode cancelar quando quiser e, em
+          Premium é uma assinatura individual: quem assina fica sem limites e pode criar a família, e os membros usam sem
+          limites e sem pagar. Você pode cancelar quando quiser e, em
           até 7 dias da contratação, pedir o reembolso integral. O app ajuda a organizar, mas não movimenta dinheiro e não
           é consultoria financeira.
         </>
@@ -52,8 +53,13 @@ export default function TermsPage() {
       <h2>3. Famílias</h2>
       <ul>
         <li>
-          Quem cria a família é o <strong>host</strong>: convida e remove membros, transfere o papel de host e gerencia a
-          assinatura. Os <strong>membros</strong> veem os dados da família e registram lançamentos.
+          Criar uma família é um recurso do Premium. Quem cria a família é o <strong>host</strong>: convida e remove
+          membros e transfere o papel de host. Os <strong>membros</strong> veem os dados da família e registram
+          lançamentos.
+        </li>
+        <li>
+          A família usa o Premium do host. Se o papel de host passar para outra pessoa, a família passa a depender do
+          Premium dela.
         </li>
         <li>Tudo o que é registrado numa família fica visível para todos os membros dela.</li>
         <li>Só convide pessoas que você conhece e com quem deseja compartilhar essas informações.</li>
@@ -65,12 +71,12 @@ export default function TermsPage() {
           <strong>Grátis:</strong> sem prazo para acabar, com lançamentos, faturas e orçamento sem limite, mas com até{" "}
           {FREE_LIMITS.accounts} contas ativas, {FREE_LIMITS.cards} cartão de crédito e {FREE_LIMITS.goals} meta, somando
           o espaço Pessoal e as famílias de que você é host. Os relatórios mostram os últimos {FREE_LIMITS.reportMonths}{" "}
-          meses, e a exportação em CSV não está incluída. Uma família no plano Grátis pode ser usada apenas pelo host.
+          meses, e a exportação em CSV não está incluída. No plano Grátis não é possível criar famílias.
         </li>
         <li>
-          <strong>Premium:</strong> assinatura por família que tira todos os limites e permite convidar membros e
-          compartilhar os dados. Vale para todos os membros, na família e no espaço Pessoal de cada um. Custa {monthly}{" "}
-          por mês ou {yearly} por ano. Só o host paga; os membros não pagam nada.
+          <strong>Premium:</strong> assinatura individual que tira todos os limites e permite criar famílias, convidar
+          membros e compartilhar os dados. Os membros das famílias de quem assina também ficam sem limites, na família e
+          no espaço Pessoal de cada um, sem pagar nada. Custa {monthly} por mês ou {yearly} por ano.
         </li>
       </ul>
       <p>
@@ -107,7 +113,7 @@ export default function TermsPage() {
 
       <h2>6. Cancelamento</h2>
       <p>
-        O host pode cancelar a assinatura a qualquer momento, sem multa, na página <strong>Plano → Gerenciar
+        Quem assina pode cancelar a assinatura a qualquer momento, sem multa, na página <strong>Plano → Gerenciar
         assinatura</strong>. O cancelamento impede as próximas cobranças, e o Premium continua até o fim do período já
         pago. Fora do prazo de arrependimento, não há reembolso proporcional do período restante, salvo quando a lei
         exigir.
@@ -123,10 +129,10 @@ export default function TermsPage() {
 
       <h2>8. Quando o Premium acaba</h2>
       <p>
-        <strong>Nenhum dado é apagado.</strong> O host continua usando a família. Os demais membros ficam sem acesso a
-        ela, e os convites deixam de funcionar, até o Premium ser renovado. O espaço Pessoal de cada pessoa continua
-        funcionando sempre. Todos voltam aos limites do plano Grátis (seção 4): o que passar deles fica bloqueado, só
-        para consulta.
+        <strong>Nenhum dado é apagado.</strong> Você continua usando as famílias que criou, mas não pode criar novas. Os
+        demais membros ficam sem acesso a elas, e os convites deixam de funcionar, até você renovar. O espaço Pessoal de
+        cada pessoa continua funcionando sempre. Todos voltam aos limites do plano Grátis (seção 4): o que passar deles
+        fica bloqueado, só para consulta.
       </p>
 
       <h2>9. Uso adequado</h2>

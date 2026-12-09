@@ -10,7 +10,7 @@ import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { cancelSubscriptionsForSpaces, getFamilyAccess } from "@/lib/billing/service";
 
 const NOT_PREMIUM_JOIN =
-  "Esta família está no plano grátis e não pode receber membros. Peça ao host para assinar o Premium.";
+  "Esta família está sem o Premium e não pode receber membros. Peça ao host para assinar o Premium.";
 
 const NameSchema = z.object({
   name: z.string().trim().min(2, { error: "Informe um nome para a família." }).max(50, { error: "Nome muito longo." }),
@@ -23,6 +23,9 @@ function revalidateAll() {
 /** Cria uma família; quem cria é o host. */
 export async function createFamilyAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const ctx = await getContext();
+  if (!ctx.canCreateFamily) {
+    return fail("Criar uma família é um recurso do Premium. Assine na página Plano para criar a sua.");
+  }
   const parsed = NameSchema.safeParse({ name: formData.get("name") });
   if (!parsed.success) return fail("Revise o nome.", zodFieldErrors(parsed.error.issues));
   const space = await createFamilySpace(ctx.user.id, parsed.data.name);

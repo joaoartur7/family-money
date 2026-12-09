@@ -13,14 +13,15 @@ export function checkoutSessionParams(input: {
   interval: BillingInterval;
   priceId: string;
   customerId: string;
+  /** Espaço Pessoal de quem assina (onde a assinatura fica guardada). */
   spaceId: string;
-  spaceName: string;
+  buyerName: string;
   baseUrl: string;
   /** Fim do acesso já pago com Pix, se houver. */
   prepaidUntil?: Date | null;
   now?: Date;
 }): Stripe.Checkout.SessionCreateParams {
-  const { method, interval, priceId, customerId, spaceId, spaceName, baseUrl } = input;
+  const { method, interval, priceId, customerId, spaceId, buyerName, baseUrl } = input;
   const now = input.now ?? new Date();
   const metadata = { spaceId, kind: method === "card" ? "subscription" : "pix", interval };
   const common = {
@@ -44,7 +45,7 @@ export function checkoutSessionParams(input: {
       // "card" inclui as carteiras digitais Apple Pay e Google Pay.
       allowed_payment_method_types: ["card"],
       allow_promotion_codes: true,
-      // Com cupom de 100% (ex.: família do dono do site) o cartão não é pedido.
+      // Com cupom de 100% (ex.: o dono do site) o cartão não é pedido.
       payment_method_collection: trialEnd ? "always" : "if_required",
       subscription_data: { metadata: { spaceId }, ...(trialEnd ? { trial_end: trialEnd } : {}) },
     };
@@ -56,7 +57,7 @@ export function checkoutSessionParams(input: {
     allowed_payment_method_types: ["pix"],
     payment_method_options: { pix: { expires_after_seconds: 60 * 60 } },
     payment_intent_data: {
-      description: `Family Money Premium (${INTERVAL_LABEL[interval].noun}) · ${spaceName}`,
+      description: `Family Money Premium (${INTERVAL_LABEL[interval].noun}) · ${buyerName}`,
       metadata,
     },
   };

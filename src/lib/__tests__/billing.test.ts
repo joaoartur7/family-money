@@ -29,7 +29,7 @@ function plan(overrides: Partial<PlanFields> = {}): PlanFields {
 
 describe("planos", () => {
   it("anual sai com 2 meses de desconto", () => {
-    expect(PREMIUM.priceCents).toEqual({ month: 1490, year: 14900 });
+    expect(PREMIUM.priceCents).toEqual({ month: 2790, year: 27900 });
     expect(yearlySavingsMonths()).toBe(2);
   });
 });
@@ -174,7 +174,7 @@ describe("checkoutSessionParams", () => {
     priceId: "price_1",
     customerId: "cus_1",
     spaceId: "space_1",
-    spaceName: "Família Souza",
+    buyerName: "Ana Souza",
     baseUrl: "https://fm.example",
     now: NOW,
   };

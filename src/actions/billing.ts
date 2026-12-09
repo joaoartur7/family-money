@@ -5,43 +5,46 @@ import { getContext } from "@/lib/auth";
 import { fail, type ActionResult } from "@/lib/action";
 import { billingEnabled } from "@/lib/billing/config";
 import { isBillingInterval } from "@/lib/billing/plans";
-import { getFamilyAccess, getOrCreateCustomer } from "@/lib/billing/service";
+import { getOrCreateCustomer } from "@/lib/billing/service";
 import { getPortalConfigurationId, getPriceId, stripe, stripeErrorMessage } from "@/lib/billing/stripe";
 import { appBaseUrl } from "@/lib/billing/url";
 import { checkoutSessionParams } from "@/lib/billing/checkout";
 
-/** Só o host de uma família, com a cobrança ligada, pode assinar. */
-async function requireBillingHost() {
+/**
+ * O Premium é de cada pessoa: a assinatura fica no espaço Pessoal dela, de
+ * qualquer espaço em que ela esteja.
+ */
+async function requireBilling() {
   const ctx = await getContext();
-  if (!billingEnabled()) return { ctx, error: fail("A cobrança ainda não foi configurada neste site.") };
-  if (!ctx.isFamily) return { ctx, error: fail("O Premium é por família. Abra (ou crie) uma família para assinar.") };
-  if (!ctx.isHost) return { ctx, error: fail("Apenas o host da família pode gerenciar a assinatura.") };
-  return { ctx, error: null };
+  const spaceId = ctx.memberships.find((m) => m.space.type === "PERSONAL")?.spaceId ?? null;
+  if (!billingEnabled()) return { ctx, spaceId, error: fail("A cobrança ainda não foi configurada neste site.") };
+  if (!spaceId) return { ctx, spaceId, error: fail("Não encontramos o seu espaço Pessoal. Entre de novo e tente outra vez.") };
+  return { ctx, spaceId, error: null };
 }
 
 /** Abre o checkout da Stripe (cartão/Apple Pay/Google Pay ou Pix). */
 export async function startCheckoutAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
-  const { ctx, error } = await requireBillingHost();
-  if (error) return error;
+  const { ctx, spaceId, error } = await requireBilling();
+  if (error || !spaceId) return error ?? fail("Tente novamente.");
   const interval = formData.get("interval");
   const method = formData.get("method");
   if (!isBillingInterval(interval) || (method !== "card" && method !== "pix")) return fail("Escolha o plano e a forma de pagamento.");
 
-  const access = await getFamilyAccess(ctx.spaceId);
+  const access = ctx.ownAccess;
   if (access.hasSubscription) {
-    return fail("Esta família já tem uma assinatura ativa. Use “Gerenciar assinatura” para trocar o plano ou o cartão.");
+    return fail("Você já tem uma assinatura ativa. Use “Gerenciar assinatura” para trocar o plano ou o cartão.");
   }
 
   let url: string | null = null;
   try {
-    const { customerId } = await getOrCreateCustomer(ctx.space, ctx.user);
+    const { customerId } = await getOrCreateCustomer(spaceId, ctx.user);
     const params = checkoutSessionParams({
       method,
       interval,
       priceId: await getPriceId(interval, method === "card" ? "recurring" : "one_time"),
       customerId,
-      spaceId: ctx.spaceId,
-      spaceName: ctx.space.name,
+      spaceId,
+      buyerName: ctx.user.name,
       baseUrl: await appBaseUrl(),
       prepaidUntil: access.prepaidUntil,
     });
@@ -57,12 +60,12 @@ export async function startCheckoutAction(_prev: ActionResult, formData: FormDat
 
 /** Portal da Stripe: trocar cartão, mudar entre mensal/anual, cancelar, ver faturas. */
 export async function openBillingPortalAction(): Promise<ActionResult> {
-  const { ctx, error } = await requireBillingHost();
-  if (error) return error;
+  const { ctx, spaceId, error } = await requireBilling();
+  if (error || !spaceId) return error ?? fail("Tente novamente.");
   let url: string;
   try {
     const base = await appBaseUrl();
-    const { customerId } = await getOrCreateCustomer(ctx.space, ctx.user);
+    const { customerId } = await getOrCreateCustomer(spaceId, ctx.user);
     const session = await stripe().billingPortal.sessions.create({
       customer: customerId,
       configuration: await getPortalConfigurationId(base),

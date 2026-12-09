@@ -80,7 +80,7 @@ Em produção, **não** rode o seed: ele cria as contas de demonstração, com s
 
 ## Vender o Premium (Stripe)
 
-O Family Money já vem pronto para cobrar uma assinatura **por família**:
+O Family Money já vem pronto para cobrar uma assinatura **Premium por pessoa**, que inclui criar a família e convidar membros (que não pagam nada):
 
 | | Grátis | Premium |
 |---|---|---|
@@ -90,15 +90,16 @@ O Family Money já vem pronto para cobrar uma assinatura **por família**:
 | Metas | 1 | ilimitadas |
 | Relatórios | últimos 3 meses | completos |
 | Exportação em CSV | — | ✓ |
-| Família com membros convidados | só o host | ✓ ilimitados |
-| Preço | R$ 0 | R$ 14,90/mês ou R$ 149,00/ano, pago só pelo host |
+| Criar família e convidar membros | — | ✓ ilimitados |
+| Preço | R$ 0 | R$ 27,90/mês ou R$ 279,00/ano |
 
-- **Os limites do Grátis somam todos os espaços da pessoa** (o Pessoal e as famílias sem Premium de que ela é host). Quem está numa família Premium (host ou membro) fica sem limites em tudo, inclusive no próprio espaço Pessoal.
+- **O Premium é de cada pessoa** e é assinado na página **Plano**, sem precisar de família. A assinatura fica guardada no espaço Pessoal de quem assina. Só quem tem o Premium cria famílias, e uma família é Premium quando o host dela tem o Premium: os membros usam sem limites e sem pagar, inclusive no próprio espaço Pessoal. Se o papel de host mudar de pessoa, a família passa a depender do Premium do novo host.
+- **Os limites do Grátis somam todos os espaços da pessoa** (o Pessoal e as famílias sem Premium de que ela é host).
 - **O que passar do limite fica bloqueado, não é apagado:** os itens mais antigos continuam liberados e os demais ficam só para consulta (sem editar nem lançar), até a pessoa assinar ou arquivar/excluir o excesso. Os valores ficam em `FREE_LIMITS`, em `src/lib/billing/plans.ts`, e as regras em `src/lib/limits.ts`.
 
 - **Cartão de crédito, Apple Pay e Google Pay:** assinatura que renova sozinha (mensal ou anual). O host troca o cartão, muda o plano e cancela em **Plano → Gerenciar assinatura** (portal da Stripe).
 - **Pix:** paga 1 mês ou 1 ano de uma vez, sem renovação automática. Um novo Pix soma tempo ao que ainda resta. Quem pagou com Pix e depois assina com cartão só começa a ser cobrado quando o período pago acaba.
-- **Quando o Premium acaba**, nada é apagado: o host continua usando a família, os outros membros ficam bloqueados e os convites param até a renovação. Todos voltam aos limites do Grátis.
+- **Quando o Premium acaba**, nada é apagado: o host continua usando as famílias que criou (mas não cria novas), os outros membros ficam bloqueados e os convites param até a renovação. Todos voltam aos limites do Grátis.
 - **Enquanto `STRIPE_SECRET_KEY` não estiver configurada, a cobrança fica desligada** e tudo continua liberado, sem limites.
 
 ### Antes de começar
@@ -116,13 +117,13 @@ O Family Money já vem pronto para cobrar uma assinatura **por família**:
 4. Copie o **segredo de assinatura** do webhook (`whsec_...`) para a variável `STRIPE_WEBHOOK_SECRET` na Vercel.
 5. Na Stripe, em **Configurações → Formas de pagamento**, ative **Cartões**, **Apple Pay**, **Google Pay** e **Pix**.
 6. Na Vercel, faça um **Redeploy** para as variáveis valerem.
-7. Teste: crie uma família, abra **Plano** e assine com o cartão de teste `4242 4242 4242 4242` (qualquer validade futura e qualquer CVC).
+7. Teste: abra **Plano** e assine com o cartão de teste `4242 4242 4242 4242` (qualquer validade futura e qualquer CVC). Depois crie a família em **Família**.
 
 O produto, os preços e a configuração do portal são criados automaticamente na Stripe na primeira compra. Para mudar o preço, altere `src/lib/billing/plans.ts`: os novos clientes pagam o novo valor, e quem já assina continua no preço antigo.
 
-Para **vender de verdade**, conclua a ativação da conta na Stripe, repita os passos 1 a 6 no modo de produção (chave `sk_live_...` e um novo webhook) e faça um novo deploy. O que foi assinado ou pago no modo de teste não vale em produção: cada família começa do zero na primeira compra real.
+Para **vender de verdade**, conclua a ativação da conta na Stripe, repita os passos 1 a 6 no modo de produção (chave `sk_live_...` e um novo webhook) e faça um novo deploy. O que foi assinado ou pago no modo de teste não vale em produção: cada pessoa começa do zero na primeira compra real.
 
-**Famílias que já existem** ficam no plano grátis quando a cobrança é ligada. Para deixar a sua própria família (ou a de alguém) sem custo, crie na Stripe um **cupom de 100% com duração "para sempre"** e um **código promocional**, e use o código no checkout. Nesse caso o cartão nem é pedido.
+**Famílias que já existem** ficam sem Premium quando a cobrança é ligada, até o host assinar. Para deixar você mesmo (ou alguém) com o Premium sem custo, crie na Stripe um **cupom de 100% com duração "para sempre"** e um **código promocional**, e use o código no checkout. Nesse caso o cartão nem é pedido.
 
 ## Rodar no computador
 

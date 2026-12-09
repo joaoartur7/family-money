@@ -3,9 +3,10 @@
  * cliente: não contém segredos.
  *
  * - Grátis: até 2 contas, 1 cartão, 1 meta e relatórios dos últimos 3 meses,
- *   sem exportação em CSV. A família fica só com o host.
- * - Premium (por família): o host assina e todos os membros usam sem limites,
- *   na família e no espaço Pessoal de cada um.
+ *   sem exportação em CSV, e sem criar família.
+ * - Premium (por pessoa): quem assina fica sem limites e pode criar famílias e
+ *   convidar membros. Os membros usam sem limites e sem pagar nada, na família
+ *   e no espaço Pessoal de cada um.
  *
  * Para mudar o preço, altere os valores abaixo (em centavos). Na próxima
  * compra, um novo preço é criado na Stripe automaticamente; quem já assina
@@ -16,7 +17,7 @@ export type BillingInterval = "month" | "year";
 export const PREMIUM = {
   name: "Family Money Premium",
   currency: "brl",
-  priceCents: { month: 1490, year: 14900 } satisfies Record<BillingInterval, number>,
+  priceCents: { month: 2790, year: 27900 } satisfies Record<BillingInterval, number>,
 } as const;
 
 export const INTERVAL_LABEL: Record<BillingInterval, { adjective: string; period: string; noun: string }> = {
@@ -38,9 +39,8 @@ export type LimitKind = "accounts" | "cards" | "goals";
 export const PREMIUM_FEATURES = [
   "Contas, cartões e metas ilimitados",
   "Relatórios completos e exportação em CSV",
-  "Convide quantos membros quiser para a família",
-  "Vale para todos: na família e no espaço Pessoal de cada membro",
-  "Só o host paga: os membros usam sem custo",
+  "Crie sua família e convide quantos membros quiser",
+  "Os membros também ficam sem limites, sem pagar nada",
 ];
 
 export const FREE_FEATURES = [

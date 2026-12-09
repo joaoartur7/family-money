@@ -47,13 +47,33 @@ async function adoptMode(client: Tx | typeof db, plan: { id: string; mode: strin
   }
 }
 
-/** Situação do plano de uma família (Premium ou grátis). */
-export async function getFamilyAccess(spaceId: string) {
-  const plan = await db.familyPlan.findUnique({ where: { spaceId } });
+/**
+ * O Premium é de cada pessoa: a assinatura fica guardada no espaço Pessoal
+ * dela. As famílias que ela cria (como host) ficam Premium junto.
+ */
+export async function getPersonalSpaceId(userId: string) {
+  const m = await db.membership.findFirst({
+    where: { userId, space: { type: "PERSONAL" } },
+    select: { spaceId: true },
+    orderBy: { joinedAt: "asc" },
+  });
+  return m?.spaceId ?? null;
+}
+
+/** Situação da assinatura de uma pessoa (Premium ou grátis). */
+export async function getUserAccess(userId: string | null | undefined) {
+  const spaceId = userId ? await getPersonalSpaceId(userId) : null;
+  const plan = spaceId ? await db.familyPlan.findUnique({ where: { spaceId } }) : null;
   return resolveAccess(plan, billingMode());
 }
 
-/** Plano da família no modo atual (cria se não existir). */
+/** Uma família é Premium quando o host dela tem o Premium. */
+export async function getFamilyAccess(spaceId: string) {
+  const host = await db.membership.findFirst({ where: { spaceId, role: "HOST" }, select: { userId: true } });
+  return getUserAccess(host?.userId);
+}
+
+/** Plano no modo atual (cria se não existir). */
 async function planInCurrentMode(spaceId: string) {
   const mode = currentMode();
   const plan = await db.familyPlan.upsert({ where: { spaceId }, create: { spaceId, mode }, update: {} });
@@ -62,14 +82,14 @@ async function planInCurrentMode(spaceId: string) {
   return db.familyPlan.findUniqueOrThrow({ where: { id: plan.id } });
 }
 
-/** Cliente da Stripe da família (criado na primeira compra). */
-export async function getOrCreateCustomer(space: { id: string; name: string }, host: { name: string; email: string }) {
-  const plan = await planInCurrentMode(space.id);
+/** Cliente da Stripe da pessoa (criado na primeira compra). */
+export async function getOrCreateCustomer(spaceId: string, user: { id: string; name: string; email: string }) {
+  const plan = await planInCurrentMode(spaceId);
   if (plan.stripeCustomerId) return { plan, customerId: plan.stripeCustomerId };
   const customer = await stripe().customers.create({
-    name: host.name,
-    email: host.email,
-    metadata: { spaceId: space.id, family: space.name },
+    name: user.name,
+    email: user.email,
+    metadata: { spaceId, userId: user.id },
   });
   const updated = await db.familyPlan.update({ where: { id: plan.id }, data: { stripeCustomerId: customer.id } });
   return { plan: updated, customerId: customer.id };
@@ -78,8 +98,8 @@ export async function getOrCreateCustomer(space: { id: string; name: string }, h
 async function findPlanForSubscription(sub: Stripe.Subscription, spaceIdHint?: string | null) {
   const spaceId = spaceIdHint || sub.metadata?.spaceId;
   if (spaceId) {
-    const space = await db.space.findUnique({ where: { id: spaceId }, select: { id: true, type: true } });
-    if (!space || space.type !== "FAMILY") return null;
+    const space = await db.space.findUnique({ where: { id: spaceId }, select: { id: true } });
+    if (!space) return null;
     return planInCurrentMode(spaceId);
   }
   const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
@@ -88,7 +108,7 @@ async function findPlanForSubscription(sub: Stripe.Subscription, spaceIdHint?: s
   });
 }
 
-/** Grava o estado atual da assinatura da Stripe na família. Idempotente. */
+/** Grava o estado atual da assinatura da Stripe no plano. Idempotente. */
 export async function syncSubscription(sub: Stripe.Subscription, spaceIdHint?: string | null) {
   const mode = currentMode();
   const found = await findPlanForSubscription(sub, spaceIdHint);
@@ -118,8 +138,8 @@ export async function grantPrepaid(session: Stripe.Checkout.Session) {
   const spaceId = session.metadata?.spaceId || session.client_reference_id;
   const interval = session.metadata?.interval;
   if (!spaceId || !isBillingInterval(interval) || session.payment_status !== "paid") return false;
-  const space = await db.space.findUnique({ where: { id: spaceId }, select: { type: true } });
-  if (!space || space.type !== "FAMILY") return false;
+  const space = await db.space.findUnique({ where: { id: spaceId }, select: { id: true } });
+  if (!space) return false;
 
   const alreadyGranted = () =>
     db.planPayment.findUnique({ where: { stripeCheckoutSessionId: session.id }, select: { id: true } });
@@ -130,7 +150,7 @@ export async function grantPrepaid(session: Stripe.Checkout.Session) {
   try {
     await db.$transaction(async (tx) => {
       const plan = await tx.familyPlan.upsert({ where: { spaceId }, create: { spaceId, mode }, update: {} });
-      // Trava a linha da família para que dois pagamentos simultâneos somem certo.
+      // Trava a linha do plano para que dois pagamentos simultâneos somem certo.
       await tx.$queryRaw`SELECT id FROM "FamilyPlan" WHERE id = ${plan.id} FOR UPDATE`;
       await adoptMode(tx, plan, mode);
       const current = await tx.familyPlan.findUniqueOrThrow({ where: { id: plan.id } });
@@ -146,7 +166,7 @@ export async function grantPrepaid(session: Stripe.Checkout.Session) {
           periodEnd: end,
         },
       });
-      // Guarda o cliente da Stripe só se a família ainda não tiver um (e ele não for de outra família).
+      // Guarda o cliente da Stripe só se o plano ainda não tiver um (e ele não for de outro plano).
       const linkCustomer =
         !current.stripeCustomerId &&
         customerId &&
@@ -180,8 +200,9 @@ export async function fulfillCheckout(session: Stripe.Checkout.Session) {
 }
 
 /**
- * Cancela na hora as assinaturas das famílias que vão ser apagadas, para
- * ninguém continuar sendo cobrado. Retorna false se não conseguir.
+ * Cancela na hora as assinaturas dos espaços que vão ser apagados (o Pessoal
+ * de quem exclui a conta, ou famílias com assinaturas antigas), para ninguém
+ * continuar sendo cobrado. Retorna false se não conseguir.
  */
 export async function cancelSubscriptionsForSpaces(spaceIds: string[]) {
   if (spaceIds.length === 0) return true;
@@ -199,7 +220,7 @@ export async function cancelSubscriptionsForSpaces(spaceIds: string[]) {
   try {
     for (const plan of active) {
       await stripe().subscriptions.cancel(plan.stripeSubscriptionId!, {
-        cancellation_details: { comment: "Família excluída no Family Money" },
+        cancellation_details: { comment: "Conta ou família excluída no Family Money" },
       });
       await db.familyPlan.update({ where: { id: plan.id }, data: { status: "canceled" } });
     }

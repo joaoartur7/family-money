@@ -95,7 +95,7 @@ export async function deleteAccountAction(_prev: ActionResult, formData: FormDat
     .map((m) => m.spaceId);
 
   if (!(await cancelSubscriptionsForSpaces(spacesToDelete))) {
-    return fail("Não foi possível cancelar a assinatura da sua família agora. Tente novamente em instantes.");
+    return fail("Não foi possível cancelar a sua assinatura Premium agora. Tente novamente em instantes.");
   }
 
   await db.$transaction([

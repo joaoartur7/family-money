@@ -5,8 +5,7 @@ import { db } from "@/lib/db";
 import { getMemberBreakdown } from "@/lib/finance";
 import { currentMonth, formatDate, monthLabel, monthRange } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
-import { billingEnabled, billingMode } from "@/lib/billing/config";
-import { resolveAccess } from "@/lib/billing/access";
+import { billingEnabled } from "@/lib/billing/config";
 import { PREMIUM } from "@/lib/billing/plans";
 import { deleteFamilyAction, leaveFamilyAction } from "@/actions/family";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -30,21 +29,19 @@ const PERMISSIONS = [
   { icon: ShieldCheck, title: "Privacidade", text: "O espaço Pessoal de cada pessoa continua privado — só os dados da família são compartilhados." },
 ];
 
-async function FamilySpaces({ userId, activeId }: { userId: string; activeId: string }) {
+async function FamilySpaces({ userId, activeId, lockedIds }: { userId: string; activeId: string; lockedIds: string[] }) {
   const families = await db.membership.findMany({
     where: { userId, space: { type: "FAMILY" } },
-    include: { space: { include: { plan: true, _count: { select: { memberships: true } } } } },
+    include: { space: { include: { _count: { select: { memberships: true } } } } },
     orderBy: { joinedAt: "asc" },
   });
   if (families.length === 0) return null;
-  const billing = billingMode();
   return (
     <Card className="overflow-hidden">
       <CardHeader title="Suas famílias" description="Espaços familiares dos quais você participa" />
       <ul className="mt-3 divide-y divide-border">
         {families.map((m) => {
-          const access = resolveAccess(m.space.plan, billing);
-          const locked = !access.premium && m.role !== "HOST";
+          const locked = lockedIds.includes(m.spaceId);
           return (
             <li key={m.id} className="flex items-center gap-3 px-5 py-3">
               <span
@@ -79,7 +76,23 @@ async function FamilySpaces({ userId, activeId }: { userId: string; activeId: st
   );
 }
 
-function CreateOrJoin() {
+/** Criar família é do Premium: sem assinatura, mostra o convite para assinar. */
+function CreateFamilyUpsell() {
+  return (
+    <>
+      <p className="mb-4 mt-1 text-[13px] text-muted">
+        Criar uma família é um recurso do Premium ({formatBRL(PREMIUM.priceCents.month)}/mês). Quem assina convida quantos
+        membros quiser, e eles usam sem pagar nada.
+      </p>
+      <ButtonLink href="/plano" className="w-full">
+        <Sparkles />
+        Assinar o Premium
+      </ButtonLink>
+    </>
+  );
+}
+
+function CreateOrJoin({ canCreate }: { canCreate: boolean }) {
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <Card className="p-6">
@@ -87,11 +100,14 @@ function CreateOrJoin() {
           <Users className="size-5" />
         </span>
         <h2 className="mt-4 text-base font-semibold">Criar uma família</h2>
-        <p className="mb-5 mt-1 text-sm text-muted">
-          Você será o host e poderá convidar os membros com um código
-          {billingEnabled() ? ` depois de assinar o Premium (${formatBRL(PREMIUM.priceCents.month)}/mês, só o host paga)` : ""}.
-        </p>
-        <CreateFamilyForm />
+        {canCreate ? (
+          <>
+            <p className="mb-5 mt-1 text-sm text-muted">Você será o host e poderá convidar os membros com um código.</p>
+            <CreateFamilyForm />
+          </>
+        ) : (
+          <CreateFamilyUpsell />
+        )}
       </Card>
       <Card className="p-6">
         <span className="inline-flex size-10 items-center justify-center rounded-xl bg-surface-2 text-muted">
@@ -107,6 +123,7 @@ function CreateOrJoin() {
 
 export default async function FamilyPage() {
   const ctx = await getContext();
+  const lockedIds = ctx.memberships.filter((m) => m.locked).map((m) => m.spaceId);
 
   if (!ctx.isFamily) {
     return (
@@ -131,8 +148,8 @@ export default async function FamilyPage() {
           </div>
         </Card>
         <div className="space-y-6">
-          <FamilySpaces userId={ctx.user.id} activeId={ctx.spaceId} />
-          <CreateOrJoin />
+          <FamilySpaces userId={ctx.user.id} activeId={ctx.spaceId} lockedIds={lockedIds} />
+          <CreateOrJoin canCreate={ctx.canCreateFamily} />
         </div>
       </>
     );
@@ -199,7 +216,7 @@ export default async function FamilyPage() {
                         <p className="font-semibold text-fg">{formatBRL(stats.expense)}</p>
                       </div>
                     </div>
-                    {ctx.isHost && !isMe ? <MemberActions userId={m.id} name={m.name} /> : <span className="hidden size-8 sm:block" />}
+                    {ctx.isHost && !isMe ? <MemberActions userId={m.id} name={m.name} billing={billingEnabled()} /> : <span className="hidden size-8 sm:block" />}
                   </li>
                 );
               })}
@@ -219,7 +236,7 @@ export default async function FamilyPage() {
             </div>
           </Card>
 
-          <FamilySpaces userId={ctx.user.id} activeId={ctx.spaceId} />
+          <FamilySpaces userId={ctx.user.id} activeId={ctx.spaceId} lockedIds={lockedIds} />
         </div>
 
         <div className="space-y-6">
@@ -233,7 +250,7 @@ export default async function FamilyPage() {
                 <p className="mb-4 mt-1 text-[13px] text-muted">
                   {ctx.members.length > 1
                     ? "O Premium desta família acabou. Renove para os outros membros voltarem a acessar e para convidar mais pessoas. Nenhum dado foi apagado."
-                    : `Para convidar membros, assine o Premium. Só o host paga: ${formatBRL(PREMIUM.priceCents.month)}/mês ou ${formatBRL(PREMIUM.priceCents.year)}/ano.`}
+                    : `Para convidar membros, assine o Premium. Só o host paga: ${formatBRL(PREMIUM.priceCents.month)}/mês ou ${formatBRL(PREMIUM.priceCents.year)}/ano, e os membros usam sem limites.`}
                 </p>
                 <ButtonLink href="/plano" className="w-full">
                   <Sparkles />
@@ -254,11 +271,17 @@ export default async function FamilyPage() {
 
           <Card className="p-5">
             <h2 className="text-[15px] font-semibold">Outra família</h2>
-            <p className="mb-4 mt-1 text-[13px] text-muted">Crie uma nova família ou entre em outra com um código.</p>
+            <p className="mb-4 mt-1 text-[13px] text-muted">
+              {ctx.canCreateFamily ? "Crie uma nova família ou entre em outra com um código." : "Entre em outra família com um código."}
+            </p>
             <div className="space-y-5">
               <JoinFamilyForm />
-              <div className="h-px bg-border" />
-              <CreateFamilyForm />
+              {ctx.canCreateFamily ? (
+                <>
+                  <div className="h-px bg-border" />
+                  <CreateFamilyForm />
+                </>
+              ) : null}
             </div>
           </Card>
 
@@ -271,7 +294,7 @@ export default async function FamilyPage() {
                 </p>
                 <ConfirmAction
                   title="Excluir família"
-                  description={`Todos os dados de "${ctx.space.name}" serão apagados para todos os membros${ctx.access?.hasSubscription ? " e a assinatura Premium será cancelada" : ""}. Essa ação não pode ser desfeita.`}
+                  description={`Todos os dados de "${ctx.space.name}" serão apagados para todos os membros.${ctx.ownAccess.source === "subscription" || ctx.ownAccess.source === "prepaid" ? " Sua assinatura Premium continua ativa." : ""} Essa ação não pode ser desfeita.`}
                   confirmLabel="Excluir família"
                   action={deleteFamilyAction}
                   trigger={

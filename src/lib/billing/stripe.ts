@@ -31,7 +31,7 @@ async function ensureProduct() {
       await stripe().products.create({
         id: PRODUCT_ID,
         name: PREMIUM.name,
-        description: "Família com membros ilimitados e dados compartilhados no Family Money.",
+        description: "Sem limites, com família e membros ilimitados no Family Money.",
       });
     } catch (createError) {
       // Outra requisição criou ao mesmo tempo.
@@ -104,7 +104,7 @@ export async function getPortalConfigurationId(baseUrl: string) {
   const created = await stripe().billingPortal.configurations.create({
     name: "Family Money",
     business_profile: {
-      headline: "Family Money Premium: gerencie a assinatura da sua família.",
+      headline: "Family Money Premium: gerencie a sua assinatura.",
       ...(isPublic ? { privacy_policy_url: `${baseUrl}/privacidade`, terms_of_service_url: `${baseUrl}/termos` } : {}),
     },
     features: {
