@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownCircle, ArrowUpCircle, Download, Lock, PiggyBank, Scale } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, Download, FileDown, Lock, PiggyBank, Scale } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { FREE_LIMITS } from "@/lib/billing/plans";
-import { freeHistoryStart, getPlanLimits } from "@/lib/limits";
-import { db } from "@/lib/db";
-import { getCategoryBreakdown, getMemberBreakdown, getMonthlySeries, getNetWorthSeries, transactionInclude } from "@/lib/finance";
-import { addMonths, capitalize, currentMonth, formatDate, monthAbbr, monthLabel, monthRange, monthShortLabel, monthsBetween } from "@/lib/dates";
+import { getPlanLimits } from "@/lib/limits";
+import { getReportData, periodLabel as formatPeriod, REPORT_PERIODS, resolveReportPeriod } from "@/lib/report/data";
+import { capitalize, formatDate, monthAbbr, monthLabel, monthShortLabel } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { cn, percent } from "@/lib/utils";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -19,62 +18,14 @@ import { UpgradeNotice } from "@/components/billing/plan-limits";
 
 export const metadata: Metadata = { title: "Relatórios" };
 
-/** O primeiro período é o único liberado no plano Grátis. */
-const PERIODS = [
-  { value: String(FREE_LIMITS.reportMonths), label: `${FREE_LIMITS.reportMonths} meses` },
-  { value: "6", label: "6 meses" },
-  { value: "12", label: "12 meses" },
-  { value: "ano", label: "Este ano" },
-] as const;
-
-function resolvePeriod(value: string | undefined) {
-  const month = currentMonth();
-  if (value === "ano") return { key: "ano", from: `${month.slice(0, 4)}-01`, to: month };
-  const n = value === "3" ? 3 : value === "12" ? 12 : 6;
-  return { key: String(n), from: addMonths(month, -(n - 1)), to: month };
-}
-
-/** Plano Grátis: sempre os últimos meses liberados. */
-function freePeriod() {
-  return { key: String(FREE_LIMITS.reportMonths), from: freeHistoryStart(), to: currentMonth() };
-}
-
 export default async function ReportsPage({ searchParams }: PageProps<"/relatorios">) {
   const ctx = await getContext();
   const sp = await searchParams;
   const limits = await getPlanLimits();
-  const period = limits.limited ? freePeriod() : resolvePeriod(Array.isArray(sp.periodo) ? sp.periodo[0] : sp.periodo);
-  const months = monthsBetween(period.from, period.to);
-  const range = { start: monthRange(period.from).start, end: monthRange(period.to).end };
-
-  const [series, netWorth, expenseCats, incomeCats, byMember, topExpenses] = await Promise.all([
-    getMonthlySeries(ctx.spaceId, months),
-    getNetWorthSeries(ctx.spaceId, months),
-    getCategoryBreakdown(ctx.spaceId, range, "EXPENSE"),
-    getCategoryBreakdown(ctx.spaceId, range, "INCOME"),
-    ctx.isFamily ? getMemberBreakdown(ctx.spaceId, range) : Promise.resolve(null),
-    db.transaction.findMany({
-      where: { spaceId: ctx.spaceId, type: "EXPENSE", date: { gte: range.start, lt: range.end } },
-      include: transactionInclude,
-      orderBy: { amountCents: "desc" },
-      take: 8,
-    }),
-  ]);
-
-  const income = series.reduce((s, r) => s + r.income, 0);
-  const expense = series.reduce((s, r) => s + r.expense, 0);
-  const net = income - expense;
-  const savingsRate = income > 0 ? (net / income) * 100 : null;
-  const avgExpense = Math.round(expense / Math.max(1, months.length));
-
-  const members = byMember
-    ? ctx.members
-        .map((m) => ({ label: m.name.split(" ")[0], value: byMember.get(m.id)?.expense ?? 0 }))
-        .filter((m) => m.value > 0)
-        .sort((a, b) => b.value - a.value)
-    : [];
-
-  const periodLabel = `${capitalize(monthLabel(period.from))} – ${monthLabel(period.to)}`;
+  const period = resolveReportPeriod(sp.periodo, limits.limited);
+  const { months, series, netWorth, expenseCats, incomeCats, members, topExpenses, totals } = await getReportData(ctx, period);
+  const { income, expense, net, savingsRate, avgExpense } = totals;
+  const periodLabel = formatPeriod(period);
 
   return (
     <>
@@ -84,7 +35,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
         actions={
           <>
             <nav className="inline-flex rounded-xl border border-border bg-surface p-1" aria-label="Período">
-              {PERIODS.map((p, i) => {
+              {REPORT_PERIODS.map((p, i) => {
                 const premiumOnly = limits.limited && i > 0;
                 return (
                   <Link
@@ -105,6 +56,10 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
                 );
               })}
             </nav>
+            <a href={`/api/relatorio?periodo=${period.key}`} className={buttonClass("outline")} download>
+              <FileDown />
+              Baixar PDF
+            </a>
             {limits.limited ? (
               <Link href="/plano" className={buttonClass("outline")} title="Disponível no Premium">
                 <Lock />

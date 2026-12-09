@@ -122,7 +122,7 @@ function UsageCard({ limits, multipleSpaces }: { limits: PlanLimits; multipleSpa
         })}
         <li className="flex items-center justify-between gap-2 text-[13px]">
           <span>Relatórios</span>
-          <span className="text-muted">Últimos {FREE_LIMITS.reportMonths} meses</span>
+          <span className="text-muted">Últimos {FREE_LIMITS.reportMonths} meses, também em PDF</span>
         </li>
         <li className="flex items-center justify-between gap-2 text-[13px]">
           <span>Exportar em CSV</span>

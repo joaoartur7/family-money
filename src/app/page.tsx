@@ -31,7 +31,7 @@ const FEATURES = [
   { icon: CreditCard, title: "Cartões de crédito", text: "Faturas, parcelas, limites e vencimentos." },
   { icon: Target, title: "Metas financeiras", text: "Reservas, viagens e compras com progresso visível." },
   { icon: Users, title: "Gestão familiar", text: "Um host, vários membros e acesso compartilhado." },
-  { icon: ChartColumn, title: "Relatórios", text: "Gráficos, histórico e exportação em CSV." },
+  { icon: ChartColumn, title: "Relatórios", text: "Gráficos, histórico, relatório em PDF e exportação em CSV." },
 ];
 
 function Preview() {

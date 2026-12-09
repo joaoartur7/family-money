@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Gera o relatório em PDF no servidor; as fontes do PDF vão junto no deploy.
+  serverExternalPackages: ["pdfkit"],
+  outputFileTracingIncludes: {
+    "/api/relatorio": ["./src/lib/report/assets/**/*"],
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -26,7 +26,7 @@
 | **Cartões** | Limite, limite disponível, dia de fechamento e de vencimento, faturas mês a mês (aberta, fechada, vencida, paga), compras parceladas em até 48x, assinaturas (streaming, academia...) que entram na fatura todo mês até serem canceladas, e pagamento de fatura. |
 | **Metas** | Reserva de emergência, viagens, compras e outras; aportes e resgates, prazo, quanto guardar por mês e histórico. |
 | **Família** | Espaço compartilhado com um **host** e **membros**, convite por código ou link, troca de host, remoção de membros e gastos por pessoa. |
-| **Relatórios** | Receitas x despesas, evolução do patrimônio, despesas por categoria, receitas por origem, gastos por membro, histórico mensal em tabela, maiores despesas e exportação em CSV. |
+| **Relatórios** | Receitas x despesas, evolução do patrimônio, despesas por categoria, receitas por origem, gastos por membro, histórico mensal em tabela, maiores despesas, relatório em PDF para baixar e exportação em CSV. |
 | **Visual** | Interface moderna e minimalista, tema claro/escuro/sistema e layout responsivo (celular, tablet e desktop). |
 | **App** | Botão **Instalar o app**: no celular (Android e iPhone) instala pelo navegador; no computador baixa o instalador para Windows (.exe), Mac (.dmg) ou Linux (.deb e AppImage). Janela própria, ícone e aviso quando não há internet. |
 
@@ -90,6 +90,7 @@ O Prospéra System já vem pronto para cobrar uma assinatura **Premium por pesso
 | Cartões de crédito | 1 | ilimitados |
 | Metas | 1 | ilimitadas |
 | Relatórios | últimos 3 meses | completos |
+| Relatório em PDF | últimos 3 meses | todos os períodos |
 | Exportação em CSV | — | ✓ |
 | Gastos e receitas fixos, financiamentos | — | ✓ |
 | Criar família e convidar membros | — | ✓ ilimitados |
@@ -221,6 +222,7 @@ src/
     (legal)/           termos de uso, política de privacidade e de cookies
     convite/[code]     página pública de convite
     api/exportar       exportação CSV
+    api/relatorio      relatório em PDF (gerado em src/lib/report)
     api/stripe/webhook webhook da Stripe (pagamentos e assinaturas)
   components/          UI (botões, campos, modais), gráficos e formulários
   lib/                 dinheiro, datas e faturas, consultas financeiras, sessão, banco
