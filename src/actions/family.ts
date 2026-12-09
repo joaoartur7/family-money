@@ -9,7 +9,7 @@ import { createFamilySpace, findFamilyByInvite, generateInviteCode } from "@/lib
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { cancelSubscriptionsForSpaces, getFamilyAccess } from "@/lib/billing/service";
 
-const DELETE_FAMILY_WORD = "excluir";
+const DELETE_FAMILY_WORD = "EXCLUIR";
 
 const NOT_PREMIUM_JOIN =
   "Esta família está sem o Premium e não pode receber membros. Peça ao host para assinar o Premium.";
@@ -133,10 +133,10 @@ export async function leaveFamilyAction(): Promise<ActionResult> {
   return ok();
 }
 
-/** Exclui a família. Exige que o host tenha digitado "excluir" para confirmar. */
+/** Exclui a família. Exige que o host tenha digitado "EXCLUIR", em maiúsculas, para confirmar. */
 export async function deleteFamilyAction(confirmation?: string): Promise<ActionResult> {
-  if (typeof confirmation !== "string" || confirmation.trim().toLocaleLowerCase("pt-BR") !== DELETE_FAMILY_WORD) {
-    return fail(`Digite "${DELETE_FAMILY_WORD}" para confirmar a exclusão.`);
+  if (typeof confirmation !== "string" || confirmation.trim() !== DELETE_FAMILY_WORD) {
+    return fail(`Digite "${DELETE_FAMILY_WORD}", em letras maiúsculas, para confirmar a exclusão.`);
   }
   const { ctx, error } = await requireFamilyHost();
   if (error) return error;

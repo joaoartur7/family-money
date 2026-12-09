@@ -7,9 +7,14 @@ import { Button } from "@/components/ui/button";
 import { FormError, Input } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/action";
 
-/** Compara a palavra digitada com a exigida, sem diferenciar maiúsculas (o celular costuma pôr a primeira maiúscula). */
+/** A palavra digitada precisa ser exatamente a exigida, com as mesmas maiúsculas (espaços nas pontas são ignorados). */
 export function matchesConfirmation(typed: string, expected: string) {
-  return typed.trim().toLocaleLowerCase("pt-BR") === expected.trim().toLocaleLowerCase("pt-BR");
+  return typed.trim() === expected.trim();
+}
+
+/** Digitou a palavra certa, mas com maiúsculas/minúsculas diferentes. */
+function wrongCase(typed: string, expected: string) {
+  return !matchesConfirmation(typed, expected) && typed.trim().toLocaleLowerCase("pt-BR") === expected.trim().toLocaleLowerCase("pt-BR");
 }
 
 /**
@@ -74,7 +79,8 @@ export function ConfirmAction({
           {confirmText ? (
             <div>
               <label htmlFor="confirm-text" className="mb-1.5 block text-[13px] text-fg">
-                Para confirmar, digite <strong className="font-semibold">{confirmText}</strong> abaixo:
+                Para confirmar, digite <strong className="font-semibold">{confirmText}</strong>
+                {confirmText === confirmText.toLocaleUpperCase("pt-BR") ? " (tudo em letras maiúsculas)" : ""} abaixo:
               </label>
               <Input
                 id="confirm-text"
@@ -90,6 +96,9 @@ export function ConfirmAction({
                 spellCheck={false}
                 autoFocus
               />
+              {wrongCase(typed, confirmText) ? (
+                <p className="mt-1.5 text-[12px] text-danger">Escreva em letras maiúsculas: {confirmText}</p>
+              ) : null}
             </div>
           ) : null}
           <FormError>{error}</FormError>

@@ -296,7 +296,7 @@ export default async function FamilyPage() {
                   title="Excluir família"
                   description={`Todos os dados de "${ctx.space.name}" serão apagados para todos os membros.${ctx.ownAccess.source === "subscription" || ctx.ownAccess.source === "prepaid" ? " Sua assinatura Premium continua ativa." : ""} Essa ação não pode ser desfeita.`}
                   confirmLabel="Excluir família"
-                  confirmText="excluir"
+                  confirmText="EXCLUIR"
                   action={deleteFamilyAction}
                   trigger={
                     <Button variant="danger-ghost" className="w-full border border-danger/30">
