@@ -9,6 +9,8 @@ import { createFamilySpace, findFamilyByInvite, generateInviteCode } from "@/lib
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { cancelSubscriptionsForSpaces, getFamilyAccess } from "@/lib/billing/service";
 
+const DELETE_FAMILY_WORD = "excluir";
+
 const NOT_PREMIUM_JOIN =
   "Esta família está sem o Premium e não pode receber membros. Peça ao host para assinar o Premium.";
 
@@ -131,7 +133,11 @@ export async function leaveFamilyAction(): Promise<ActionResult> {
   return ok();
 }
 
-export async function deleteFamilyAction(): Promise<ActionResult> {
+/** Exclui a família. Exige que o host tenha digitado "excluir" para confirmar. */
+export async function deleteFamilyAction(confirmation?: string): Promise<ActionResult> {
+  if (typeof confirmation !== "string" || confirmation.trim().toLocaleLowerCase("pt-BR") !== DELETE_FAMILY_WORD) {
+    return fail(`Digite "${DELETE_FAMILY_WORD}" para confirmar a exclusão.`);
+  }
   const { ctx, error } = await requireFamilyHost();
   if (error) return error;
   if (!(await cancelSubscriptionsForSpaces([ctx.spaceId]))) {

@@ -4,12 +4,18 @@ import { useState, useTransition, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { FormError } from "@/components/ui/field";
+import { FormError, Input } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/action";
+
+/** Compara a palavra digitada com a exigida, sem diferenciar maiúsculas (o celular costuma pôr a primeira maiúscula). */
+export function matchesConfirmation(typed: string, expected: string) {
+  return typed.trim().toLocaleLowerCase("pt-BR") === expected.trim().toLocaleLowerCase("pt-BR");
+}
 
 /**
  * Botão que pede confirmação antes de executar uma Server Action
- * (excluir, remover membro, sair da família...).
+ * (excluir, remover membro, sair da família...). Com `confirmText`, a pessoa
+ * precisa digitar essa palavra para liberar o botão; ela é enviada à action.
  */
 export function ConfirmAction({
   trigger,
@@ -18,6 +24,7 @@ export function ConfirmAction({
   confirmLabel = "Confirmar",
   danger = true,
   action,
+  confirmText,
   children,
 }: {
   trigger: ReactNode;
@@ -25,17 +32,28 @@ export function ConfirmAction({
   description?: ReactNode;
   confirmLabel?: string;
   danger?: boolean;
-  action: () => Promise<ActionResult | void>;
+  action: (confirmation?: string) => Promise<ActionResult | void>;
+  /** Palavra que precisa ser digitada para confirmar (ex.: "excluir"). */
+  confirmText?: string;
   children?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
   const [pending, startTransition] = useTransition();
+  const confirmed = !confirmText || matchesConfirmation(typed, confirmText);
+
+  function setOpen(value: boolean) {
+    setOpenState(value);
+    setTyped("");
+    setError(null);
+  }
 
   function run() {
+    if (!confirmed) return;
     setError(null);
     startTransition(async () => {
-      const result = await action();
+      const result = await (confirmText ? action(typed) : action());
       if (result && !result.ok) {
         setError(result.error ?? "Não foi possível concluir a ação.");
         return;
@@ -53,12 +71,33 @@ export function ConfirmAction({
         <div className="space-y-4">
           {description ? <p className="text-sm text-muted">{description}</p> : null}
           {children}
+          {confirmText ? (
+            <div>
+              <label htmlFor="confirm-text" className="mb-1.5 block text-[13px] text-fg">
+                Para confirmar, digite <strong className="font-semibold">{confirmText}</strong> abaixo:
+              </label>
+              <Input
+                id="confirm-text"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") run();
+                }}
+                placeholder={confirmText}
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                autoFocus
+              />
+            </div>
+          ) : null}
           <FormError>{error}</FormError>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
               Cancelar
             </Button>
-            <Button variant={danger ? "danger" : "primary"} onClick={run} disabled={pending}>
+            <Button variant={danger ? "danger" : "primary"} onClick={run} disabled={pending || !confirmed}>
               {pending ? <Loader2 className="animate-spin" /> : null}
               {confirmLabel}
             </Button>
