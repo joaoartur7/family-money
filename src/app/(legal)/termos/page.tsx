@@ -71,11 +71,12 @@ export default function TermsPage() {
           <strong>Grátis:</strong> sem prazo para acabar, com lançamentos, faturas e orçamento sem limite, mas com até{" "}
           {FREE_LIMITS.accounts} contas ativas, {FREE_LIMITS.cards} cartão de crédito e {FREE_LIMITS.goals} meta, somando
           o espaço Pessoal e as famílias de que você é host. Os relatórios mostram os últimos {FREE_LIMITS.reportMonths}{" "}
-          meses, e a exportação em CSV não está incluída. No plano Grátis não é possível criar famílias.
+          meses, e a exportação em CSV não está incluída. No plano Grátis não é possível criar famílias nem cadastrar
+          gastos e receitas fixos ou financiamentos.
         </li>
         <li>
-          <strong>Premium:</strong> assinatura individual que tira todos os limites e permite criar famílias, convidar
-          membros e compartilhar os dados. Os membros das famílias de quem assina também ficam sem limites, na família e
+          <strong>Premium:</strong> assinatura individual que tira todos os limites, libera os gastos e receitas fixos e
+          os financiamentos e permite criar famílias, convidar membros e compartilhar os dados. Os membros das famílias de quem assina também ficam sem limites, na família e
           no espaço Pessoal de cada um, sem pagar nada. Custa {monthly} por mês ou {yearly} por ano.
         </li>
       </ul>
@@ -132,7 +133,8 @@ export default function TermsPage() {
         <strong>Nenhum dado é apagado.</strong> Você continua usando as famílias que criou, mas não pode criar novas. Os
         demais membros ficam sem acesso a elas, e os convites deixam de funcionar, até você renovar. O espaço Pessoal de
         cada pessoa continua funcionando sempre. Todos voltam aos limites do plano Grátis (seção 4): o que passar deles
-        fica bloqueado, só para consulta.
+        fica bloqueado, só para consulta. Os gastos e receitas fixos e os financiamentos ficam pausados (os meses
+        seguintes não são lançados) e voltam a ser lançados quando você assinar de novo.
       </p>
 
       <h2>9. Uso adequado</h2>

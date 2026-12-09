@@ -107,7 +107,7 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
         />
       </div>
 
-      <FixedExpenses data={fixed} options={options} type={type} />
+      <FixedExpenses data={fixed} options={options} type={type} premium={ctx.premium} />
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[1fr_340px]">
         <Card className="overflow-hidden">

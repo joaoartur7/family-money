@@ -76,9 +76,9 @@ async function loadContext() {
     available[0];
   if (!active) return null;
 
-  // Lança as cobranças do mês das assinaturas no cartão antes de qualquer leitura.
+  // Lança as cobranças do mês (assinaturas e, no Premium, gastos e receitas fixos) antes de qualquer leitura.
   try {
-    await syncRecurrences(active.spaceId);
+    await syncRecurrences(active.spaceId, { fixed: premium });
   } catch (error) {
     console.error("[assinaturas] falha ao lançar cobranças", error);
   }

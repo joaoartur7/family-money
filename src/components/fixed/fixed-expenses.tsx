@@ -12,11 +12,12 @@ import {
   Pencil,
   Plus,
   ReceiptText,
+  Sparkles,
   XCircle,
 } from "lucide-react";
 import { cancelRecurrenceAction, togglePaidAction } from "@/actions/transactions";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { FormError } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/misc";
@@ -55,11 +56,21 @@ export function FixedExpenses({
   data,
   options,
   type = "EXPENSE",
+  premium = true,
 }: {
   data: FixedExpenses;
   options: FormOptions;
   type?: "INCOME" | "EXPENSE";
+  /** No plano Grátis o quadro aparece só como convite para o Premium. */
+  premium?: boolean;
 }) {
+  if (!premium) {
+    return <FixedUpsell income={type === "INCOME"} paused={data.items.filter((i) => i.kind !== "SUBSCRIPTION").length} />;
+  }
+  return <FixedExpensesList data={data} options={options} type={type} />;
+}
+
+function FixedExpensesList({ data, options, type }: { data: FixedExpenses; options: FormOptions; type: "INCOME" | "EXPENSE" }) {
   const income = type === "INCOME";
   const [creating, setCreating] = useState<null | "choose" | "BILL" | "FINANCING">(null);
   const [editing, setEditing] = useState<FixedItem | null>(null);
@@ -287,6 +298,97 @@ export function FixedExpenses({
           </div>
         ) : null}
       </Modal>
+    </Card>
+  );
+}
+
+/** Exemplos do quadro mostrados no plano Grátis (só ilustração). */
+const EXAMPLES = {
+  EXPENSE: [
+    { name: "Água", icon: "zap", color: "#64748b", status: "pending" as const, line: "vence em 10/12", amount: "R$ 120,00" },
+    { name: "Aluguel", icon: "house", color: "#257de0", status: "paid" as const, line: "vence em 05/12", amount: "R$ 1.500,00" },
+    {
+      name: "Financiamento do carro",
+      icon: "car",
+      color: "#00b894",
+      status: "pending" as const,
+      line: "Parcela 13 de 48 · vence em 20/12",
+      amount: "R$ 1.500,00",
+      progress: 27,
+    },
+  ],
+  INCOME: [
+    { name: "Salário", icon: "briefcase", color: "#0d9488", status: "paid" as const, line: "entra em 05/12", amount: "R$ 4.500,00" },
+    { name: "Aluguel recebido", icon: "coins", color: "#64748b", status: "pending" as const, line: "entra em 25/12", amount: "R$ 1.200,00" },
+  ],
+};
+
+function FixedUpsell({ income, paused }: { income: boolean; paused: number }) {
+  const examples = EXAMPLES[income ? "INCOME" : "EXPENSE"];
+  return (
+    <Card className="mt-6 overflow-hidden">
+      <CardHeader
+        title={
+          <span className="inline-flex items-center gap-2">
+            {income ? "Receitas fixas" : "Gastos fixos"}
+            <Badge tone="primary">
+              <Sparkles />
+              Premium
+            </Badge>
+          </span>
+        }
+        description={income ? "Entradas que se repetem todo mês." : "Contas que se repetem todo mês e financiamentos."}
+        action={
+          <ButtonLink href="/plano" size="sm">
+            <Sparkles />
+            Ver o Premium
+          </ButtonLink>
+        }
+      />
+      <p className="px-5 pt-3 text-[13px] text-muted">
+        <strong className="font-medium text-fg">Disponível só no plano Premium.</strong>{" "}
+        {income
+          ? "Cadastre salário, aluguel que você recebe, pensão e outras entradas: todo mês elas aparecem como “a receber” até você marcar que recebeu."
+          : "Cadastre água, luz, internet, aluguel e financiamentos (casa, carro): todo mês eles aparecem como “falta pagar” até você marcar que pagou, e os financiamentos mostram quanto já foi pago e quanto falta."}
+        {paused > 0 ? (
+          <>
+            {" "}
+            <strong className="font-medium text-fg">
+              Você tem {paused} {income ? (paused === 1 ? "receita fixa pausada" : "receitas fixas pausadas") : paused === 1 ? "gasto fixo pausado" : "gastos fixos pausados"}
+            </strong>
+            : {paused === 1 ? "volta" : "voltam"} a ser {paused === 1 ? "lançado" : "lançados"} quando você assinar.
+          </>
+        ) : null}
+      </p>
+      <div className="mt-4 border-t border-border" aria-hidden>
+        <p className="bg-surface-2/60 px-5 py-2 text-[12px] font-medium text-muted">Exemplo de como fica</p>
+        <ul className="pointer-events-none select-none divide-y divide-border opacity-60">
+          {examples.map((e) => {
+            const status = statusFor(e.status, income);
+            return (
+              <li key={e.name} className="flex items-start gap-3 px-5 py-3">
+                <CategoryIcon icon={e.icon} color={e.color} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-medium leading-snug text-fg">{e.name}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
+                    <Badge tone={status.tone}>
+                      {status.icon}
+                      {status.label}
+                    </Badge>
+                    <span>{e.line}</span>
+                  </div>
+                  {"progress" in e ? (
+                    <div className="mt-2 h-1.5 max-w-md overflow-hidden rounded-full bg-surface-2">
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${e.progress}%` }} />
+                    </div>
+                  ) : null}
+                </div>
+                <span className="tabular shrink-0 text-[14px] font-semibold text-fg">{e.amount}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </Card>
   );
 }

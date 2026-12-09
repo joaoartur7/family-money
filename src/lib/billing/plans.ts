@@ -36,8 +36,12 @@ export const FREE_LIMITS = {
 
 export type LimitKind = "accounts" | "cards" | "goals";
 
+/** Gastos e receitas fixos (contas do mês, salário, financiamentos) são do Premium. */
+export const FIXED_PREMIUM_MESSAGE = "Gastos e receitas fixos são do plano Premium. Assine para usar.";
+
 export const PREMIUM_FEATURES = [
   "Contas, cartões e metas ilimitados",
+  "Gastos e receitas fixos, com aviso do que falta pagar, e financiamentos (casa, carro)",
   "Relatórios completos e exportação em CSV",
   "Crie sua família e convide quantos membros quiser",
   "Os membros também ficam sem limites, sem pagar nada",

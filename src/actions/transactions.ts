@@ -150,7 +150,7 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
         createdById: ctx.user.id,
       },
     });
-    await syncRecurrences(ctx.spaceId);
+    await syncRecurrences(ctx.spaceId, { fixed: ctx.premium });
     revalidateAll();
     return ok("Assinatura criada: a cobrança entra na fatura todo mês.");
   }

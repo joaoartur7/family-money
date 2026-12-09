@@ -19,8 +19,8 @@
 | Módulo | O que faz |
 | --- | --- |
 | **Dashboard** | Saldo em contas, receitas e despesas do mês (com variação contra o mês anterior), patrimônio líquido, fluxo de caixa de 6 meses, gastos por categoria, últimas movimentações, próximos vencimentos, orçamento e metas. |
-| **Despesas** | Registro e categorização de gastos, pagos com conta ou cartão, com status pago/a pagar, filtros (categoria, conta/cartão, membro, status, busca) e resumo por categoria. **Gastos fixos**: contas do mês (água, luz, internet, aluguel) que aparecem todo mês como "a pagar" até serem marcadas como pagas, e financiamentos (casa, carro) com valor total, entrada, parcelas fixas, SAC ou reajustadas, parcelas já pagas e quanto falta. |
-| **Receitas** | Salários, rendimentos, freelas e outras entradas, com recebido/a receber. **Receitas fixas** (salário, aluguel recebido, pensão) aparecem todo mês como "a receber" até serem marcadas como recebidas. |
+| **Despesas** | Registro e categorização de gastos, pagos com conta ou cartão, com status pago/a pagar, filtros (categoria, conta/cartão, membro, status, busca) e resumo por categoria. **Gastos fixos** (Premium): contas do mês (água, luz, internet, aluguel) que aparecem todo mês como "a pagar" até serem marcadas como pagas, e financiamentos (casa, carro) com valor total, entrada, parcelas fixas, SAC ou reajustadas, parcelas já pagas e quanto falta. |
+| **Receitas** | Salários, rendimentos, freelas e outras entradas, com recebido/a receber. **Receitas fixas** (Premium; salário, aluguel recebido, pensão) aparecem todo mês como "a receber" até serem marcadas como recebidas. |
 | **Planejamento** | Orçamento mensal com limite por categoria, alertas de atenção (≥ 80%) e estouro, "copiar mês anterior" e lista de gastos sem limite. |
 | **Contas** | Conta corrente, poupança, investimentos, carteira e outras; saldo calculado a partir dos lançamentos, transferências entre contas e arquivamento. |
 | **Cartões** | Limite, limite disponível, dia de fechamento e de vencimento, faturas mês a mês (aberta, fechada, vencida, paga), compras parceladas em até 48x, assinaturas (streaming, academia...) que entram na fatura todo mês até serem canceladas, e pagamento de fatura. |
@@ -90,6 +90,7 @@ O Family Money já vem pronto para cobrar uma assinatura **Premium por pessoa**,
 | Metas | 1 | ilimitadas |
 | Relatórios | últimos 3 meses | completos |
 | Exportação em CSV | — | ✓ |
+| Gastos e receitas fixos, financiamentos | — | ✓ |
 | Criar família e convidar membros | — | ✓ ilimitados |
 | Preço | R$ 0 | R$ 27,90/mês ou R$ 279,00/ano |
 
@@ -99,7 +100,7 @@ O Family Money já vem pronto para cobrar uma assinatura **Premium por pessoa**,
 
 - **Cartão de crédito, Apple Pay e Google Pay:** assinatura que renova sozinha (mensal ou anual). O host troca o cartão, muda o plano e cancela em **Plano → Gerenciar assinatura** (portal da Stripe).
 - **Pix:** paga 1 mês ou 1 ano de uma vez, sem renovação automática. Um novo Pix soma tempo ao que ainda resta. Quem pagou com Pix e depois assina com cartão só começa a ser cobrado quando o período pago acaba.
-- **Quando o Premium acaba**, nada é apagado: o host continua usando as famílias que criou (mas não cria novas), os outros membros ficam bloqueados e os convites param até a renovação. Todos voltam aos limites do Grátis.
+- **Quando o Premium acaba**, nada é apagado: o host continua usando as famílias que criou (mas não cria novas), os outros membros ficam bloqueados e os convites param até a renovação. Todos voltam aos limites do Grátis. Os gastos e receitas fixos e os financiamentos ficam pausados e voltam a ser lançados (inclusive os meses pausados) quando a pessoa assina de novo. As assinaturas no cartão continuam no Grátis.
 - **Enquanto `STRIPE_SECRET_KEY` não estiver configurada, a cobrança fica desligada** e tudo continua liberado, sem limites.
 
 ### Antes de começar

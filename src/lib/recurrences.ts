@@ -15,11 +15,22 @@ export * from "@/lib/recurrence-math";
  * até a pessoa marcar como paga.
  */
 
-/** Lança as cobranças pendentes dos gastos que se repetem no espaço. Idempotente. */
-export async function syncRecurrences(spaceId: string, today = todayISO()) {
+/**
+ * Lança as cobranças pendentes dos gastos que se repetem no espaço. Idempotente.
+ *
+ * `fixed: false` (plano Grátis) lança só as assinaturas no cartão: gastos e
+ * receitas fixos e financiamentos são do Premium e ficam pausados, sem
+ * perder nada. Quando a pessoa assina, os meses pausados são lançados.
+ */
+export async function syncRecurrences(spaceId: string, { fixed = true, today = todayISO() }: { fixed?: boolean; today?: string } = {}) {
   const current = today.slice(0, 7);
   const due = await db.recurrence.findMany({
-    where: { spaceId, active: true, OR: [{ lastMonth: null }, { lastMonth: { lt: current } }] },
+    where: {
+      spaceId,
+      active: true,
+      ...(fixed ? {} : { kind: "SUBSCRIPTION" as const }),
+      OR: [{ lastMonth: null }, { lastMonth: { lt: current } }],
+    },
     include: { card: { select: { closingDay: true, dueDay: true } } },
   });
   for (const r of due) {

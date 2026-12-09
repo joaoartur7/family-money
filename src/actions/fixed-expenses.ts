@@ -5,6 +5,7 @@ import * as z from "zod";
 import { db } from "@/lib/db";
 import { canModify, getContext } from "@/lib/auth";
 import { lockedReason } from "@/lib/limits";
+import { FIXED_PREMIUM_MESSAGE } from "@/lib/billing/plans";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { dateFromISO, invoiceMonthFor, isValidMonth, todayISO, toISODate, addMonths } from "@/lib/dates";
 import { dateField, moneyField, optionalMoneyField } from "@/lib/form-fields";
@@ -65,6 +66,7 @@ const str = (formData: FormData, key: string) => {
 /** Cria ou edita um gasto fixo: conta do mês (água, luz, aluguel...) ou financiamento (casa, carro...). */
 export async function saveFixedExpenseAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const ctx = await getContext();
+  if (!ctx.premium) return fail(FIXED_PREMIUM_MESSAGE);
   const id = str(formData, "id") ?? null;
   const existing = id ? await db.recurrence.findFirst({ where: { id, spaceId: ctx.spaceId } }) : null;
   if (id && !existing) return fail("Gasto fixo não encontrado.");
