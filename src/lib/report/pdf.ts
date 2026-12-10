@@ -42,6 +42,7 @@ const C = {
   chartIncome: "#0d9488",
   chartExpense: "#e8622a",
   chartGrid: "#ececee",
+  warningSoft: "#fdf6ec",
   chartAxis: "#c2c2c2",
 };
 
@@ -252,7 +253,7 @@ function drawSummary(w: Writer, report: ReportData) {
   const { doc } = w;
   const { income, expense, net, savingsRate, avgExpense, avgUnit } = report.totals;
   const tiles = [
-    { label: "Receitas no período", value: formatBRL(income), hint: "Tudo o que entrou" },
+    { label: "Receitas no período", value: formatBRL(income), hint: "Só o que já foi recebido" },
     { label: "Despesas no período", value: formatBRL(expense), hint: `Média de ${formatBRL(avgExpense)}/${avgUnit}` },
     {
       label: "Resultado",
@@ -280,6 +281,39 @@ function drawSummary(w: Writer, report: ReportData) {
     w.text(t.hint, x + 10, w.y + 44, { size: 7.5, color: C.subtle, width: inner });
   });
   w.y += tileH;
+  drawPending(w, report);
+}
+
+/** Faixa com o que ainda falta receber e pagar no período (fora dos totais). */
+function drawPending(w: Writer, report: ReportData) {
+  const { doc } = w;
+  const { income, expense } = report.pending;
+  const h = 46;
+  w.ensure(h + 10);
+  w.y += 10;
+  doc.roundedRect(M, w.y, CONTENT_W, h, 8).lineWidth(0.75).fillAndStroke(C.warningSoft, C.border);
+  const half = (CONTENT_W - 20) / 2;
+  const parts = [
+    { label: "A receber", data: income, late: ["atrasada", "atrasadas"] },
+    { label: "A pagar", data: expense, late: ["vencida", "vencidas"] },
+  ];
+  parts.forEach((p, i) => {
+    const x = M + 10 + i * (half + 10);
+    w.text(p.label, x, w.y + 9, { size: 8, color: C.muted });
+    w.text(formatBRL(p.data.cents), x, w.y + 9, { font: "semibold", size: 11, width: half - 6, align: "right", tabular: true });
+    const detail =
+      p.data.count === 0
+        ? "Nada pendente no período"
+        : `${p.data.count} ${p.data.count === 1 ? "lançamento" : "lançamentos"}` +
+          (p.data.overdue > 0 ? ` · ${p.data.overdue} ${p.data.overdue === 1 ? p.late[0] : p.late[1]}` : "");
+    w.text(detail, x, w.y + 22, { size: 7.5, color: p.data.overdue > 0 ? C.danger : C.subtle, width: half - 6 });
+  });
+  w.text("Ainda não entram nos totais, gráficos e tabelas, que contam só o que já foi recebido ou pago.", M + 10, w.y + 33, {
+    size: 7,
+    color: C.subtle,
+    width: CONTENT_W - 20,
+  });
+  w.y += h;
 }
 
 /** Escala do eixo: 0 até um valor "redondo" acima do máximo, em ~4 passos. */
@@ -312,7 +346,7 @@ function barPath(doc: Doc, x: number, baseY: number, width: number, height: numb
 function drawCashflow(w: Writer, report: ReportData) {
   const { doc } = w;
   const chartH = 200;
-  w.section("Receitas x despesas", report.granularity === "day" ? "Total por dia" : "Total por mês", chartH + 20);
+  w.section("Receitas x despesas", report.granularity === "day" ? "Recebido e pago por dia" : "Recebido e pago por mês", chartH + 20);
 
   // Legenda (duas séries).
   let lx = M;
@@ -505,7 +539,7 @@ function drawHistory(w: Writer, report: ReportData) {
 function drawTopExpenses(w: Writer, report: ReportData) {
   const { doc } = w;
   // A lista é curta (até 8): fica inteira na mesma página que o título.
-  w.section("Maiores despesas", "Os lançamentos de maior valor no período", report.topExpenses.length ? 22 + 20 * report.topExpenses.length : 18);
+  w.section("Maiores despesas", "Os maiores gastos já pagos no período", report.topExpenses.length ? 22 + 20 * report.topExpenses.length : 18);
   if (!report.topExpenses.length) {
     w.ensure(18);
     w.text("Sem despesas no período.", M, w.y, { size: 9, color: C.muted });

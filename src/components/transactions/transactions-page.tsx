@@ -8,6 +8,7 @@ import { serializeTransactions } from "@/lib/serialize";
 import {
   addMonths,
   currentMonth,
+  ALL_TIME,
   dayRange,
   formatDate,
   lastDayOfMonth,
@@ -57,7 +58,8 @@ function hrefWith(path: string, sp: SP, changes: Record<string, string | null>) 
 
 /**
  * Despesas ou Receitas. Três visões: o mês escolhido, o total (todos os
- * lançamentos até o fim do mês atual) ou um período personalizado (de/até).
+ * lançamentos da conta, sem começo nem fim, inclusive os futuros) ou um
+ * período personalizado (de/até).
  * Abaixo dos fixos, duas abas: todos os lançamentos e o que ainda falta
  * pagar/receber (mais atrasados primeiro).
  */
@@ -74,7 +76,6 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
   const range = isCustom ? resolveDateRange(str(sp.de), str(sp.ate)) : null;
   // Mês dos fixos: o escolhido; no total, o atual; no personalizado, o do fim do período.
   const month = isTotal ? thisMonth : range ? range.to.slice(0, 7) : parseMonthParam(sp.mes);
-  const until = lastDayOfMonth(thisMonth);
   const isExpense = type === "EXPENSE";
   const status = str(sp.status);
   // Na família: família toda ou um membro (o host escolhe qualquer um; os demais, só a si mesmos).
@@ -88,13 +89,9 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
     // Na aba "falta pagar", o status já é "pendente".
     status: pendingTab ? undefined : status === "paid" || status === "pending" ? status : undefined,
   } as const;
-  // Mês escolhido, tudo até o fim do mês atual, ou o período de/até.
-  const scope = range ? { range } : isTotal ? { until } : { month };
-  const dates = range
-    ? dayRange(range.from, range.to)
-    : isTotal
-      ? { start: new Date(Date.UTC(1970, 0, 1)), end: monthRange(thisMonth).end }
-      : monthRange(month);
+  // Mês escolhido, tudo (sem filtro de data) ou o período de/até.
+  const scope = range ? { range } : isTotal ? {} : { month };
+  const dates = range ? dayRange(range.from, range.to) : isTotal ? ALL_TIME : monthRange(month);
   const listQuery = {
     type,
     ...scope,
@@ -134,7 +131,7 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
       ? `em ${rangeLabel}`
       : `entre ${formatDate(range.from)} e ${formatDate(range.to)}`
     : isTotal
-      ? `até ${monthLabel(thisMonth)}`
+      ? "no total"
       : `em ${monthLabel(month)}`;
   const inScope = isTotal ? "no total" : range ? "no período" : "no mês";
   // "Personalizado" começa pelo mês que está na tela.
@@ -248,7 +245,7 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
             value={formatBRL(total)}
             icon={isExpense ? <ArrowDownCircle /> : <ArrowUpCircle />}
             accent={isExpense ? "expense" : "income"}
-            hint={`Todos os lançamentos até ${monthLabel(thisMonth)}`}
+            hint="Todos os lançamentos da conta"
           />
         ) : (
           <StatCard
@@ -272,7 +269,7 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
           icon={<CircleDashed />}
           hint={
             pending > 0
-              ? `${pendingCount} ${pendingCount === 1 ? "pendente" : "pendentes"} ${isTotal ? `até ${monthLabel(thisMonth)}` : range ? "no período" : "neste mês"}`
+              ? `${pendingCount} ${pendingCount === 1 ? "pendente" : "pendentes"} ${isTotal ? "no total" : range ? "no período" : "neste mês"}`
               : "Nada pendente"
           }
         />
@@ -362,7 +359,7 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
             <EmptyState
               icon={<PartyPopper />}
               title={isExpense ? "Nada a pagar" : "Nada a receber"}
-              description={`Todas as ${noun}s ${where} já foram ${isExpense ? "pagas" : "recebidas"}.`}
+              description={`Todas as ${noun}s${isTotal ? "" : ` ${where}`} já foram ${isExpense ? "pagas" : "recebidas"}.`}
             />
           ) : (
             <EmptyState
@@ -387,7 +384,7 @@ export async function TransactionsPage({ type, searchParams }: { type: "INCOME" 
         </Card>
 
         <Card>
-          <CardHeader title="Por categoria" description={isTotal ? `Distribuição de tudo ${where}` : `Distribuição ${where}`} />
+          <CardHeader title="Por categoria" description={isTotal ? "Distribuição de todos os lançamentos" : `Distribuição ${where}`} />
           {breakdown.length === 0 ? (
             <p className="px-5 pb-6 pt-4 text-sm text-muted">
               {isTotal ? "Sem lançamentos ainda." : range ? "Sem lançamentos no período." : "Sem lançamentos no mês."}

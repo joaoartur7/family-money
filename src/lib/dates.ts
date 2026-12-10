@@ -141,6 +141,12 @@ export function dayRange(from: string, to: string) {
   return { start: new Date(Date.UTC(y1, m1 - 1, d1)), end: new Date(Date.UTC(y2, m2 - 1, d2 + 1)) };
 }
 
+/** Intervalo que cobre qualquer data: "toda a conta", sem começo nem fim. */
+export const ALL_TIME = {
+  start: new Date("0001-01-01T00:00:00.000Z"),
+  end: new Date("9999-12-31T23:59:59.999Z"),
+};
+
 /** Data "YYYY-MM-DD" válida entre 1970 e 2100 (o que os filtros de período aceitam). */
 export function isRangeDate(value: unknown): value is string {
   return isValidISODate(value) && value >= "1970-01-01" && value <= "2100-12-31";

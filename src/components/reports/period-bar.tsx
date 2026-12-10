@@ -8,7 +8,7 @@ import { MonthSwitcher } from "@/components/ui/month-switcher";
 
 /**
  * Escolha do período dos relatórios: um mês específico (com as setas de mês),
- * atalhos (3, 6, 12 meses, este ano) ou um período personalizado (de/até).
+ * atalhos (3, 6, 12 meses, este ano, total) ou um período personalizado (de/até).
  * No plano Grátis, só os últimos 3 meses; os outros levam para /plano.
  */
 export function ReportPeriodBar({ period, limited, memberId }: { period: ReportPeriod; limited: boolean; memberId: string | null }) {
@@ -42,6 +42,8 @@ export function ReportPeriodBar({ period, limited, memberId }: { period: ReportP
                 "inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors",
                 active ? "bg-primary-soft text-primary" : "text-muted hover:text-fg",
                 premiumOnly && "text-subtle",
+                // No celular, 3 por linha: "Personalizado" fica sozinho embaixo, na largura toda.
+                p.value === "personalizado" && "col-span-3",
               )}
             >
               {premiumOnly ? <Lock className="size-3" /> : null}

@@ -367,10 +367,14 @@ export async function getCategoryBreakdown(
     .sort((a, b) => b.totalCents - a.totalCents);
 }
 
-export async function getMemberBreakdown(spaceId: string, range: { start: Date; end: Date }) {
+export async function getMemberBreakdown(
+  spaceId: string,
+  range: { start: Date; end: Date },
+  extra: Prisma.TransactionWhereInput = {},
+) {
   const rows = await db.transaction.groupBy({
     by: ["memberId", "type"],
-    where: { spaceId, date: { gte: range.start, lt: range.end }, type: { in: ["INCOME", "EXPENSE"] } },
+    where: { spaceId, date: { gte: range.start, lt: range.end }, type: { in: ["INCOME", "EXPENSE"] }, ...extra },
     _sum: { amountCents: true },
   });
   const out = new Map<string | null, { income: number; expense: number }>();

@@ -29,6 +29,8 @@ import {
   monthOf,
   monthShortLabel,
   resolveDateRange,
+  dateFromISO,
+  todayISO,
   monthsBetween,
   toISODate,
 } from "@/lib/dates";
@@ -40,6 +42,7 @@ export const REPORT_PERIODS = [
   { value: "6", label: "6 meses" },
   { value: "12", label: "12 meses" },
   { value: "ano", label: "Este ano" },
+  { value: "total", label: "Total" },
   { value: "personalizado", label: "Personalizado" },
 ] as const;
 
@@ -50,7 +53,7 @@ export const FREE_REPORT_PERIOD = String(FREE_LIMITS.reportMonths);
 export type ReportPeriod = { key: string; from: string; to: string };
 
 type Param = string | string[] | null | undefined;
-/** Parâmetros de URL: ?periodo=3|6|12|ano|mes|personalizado, &mes=YYYY-MM, &de=&ate=YYYY-MM-DD. */
+/** Parâmetros de URL: ?periodo=3|6|12|ano|total|mes|personalizado, &mes=YYYY-MM, &de=&ate=YYYY-MM-DD. */
 export type ReportPeriodParams = { periodo?: Param; mes?: Param; de?: Param; ate?: Param };
 
 const firstValue = (v: Param) => (Array.isArray(v) ? v[0] : v) ?? undefined;
@@ -63,15 +66,42 @@ function wholeMonths(key: string, fromMonth: string, toMonth: string): ReportPer
 }
 
 /**
+ * "Total": a conta inteira, do mês do primeiro lançamento até o mês atual (o
+ * que vem depois ainda não foi pago nem recebido; os pendentes futuros entram
+ * no quadro "A pagar / A receber"). Sem lançamentos: só o mês atual.
+ */
+export function totalPeriodBounds(first: string | null, today = todayISO()) {
+  const month = today.slice(0, 7);
+  const firstMonth = first && isRangeDate(first) ? first.slice(0, 7) : month;
+  return { from: `${firstMonth < month ? firstMonth : month}-01`, to: lastDayOfMonth(month) };
+}
+
+/** Começo e fim do período "Total" do espaço (desde o primeiro lançamento). */
+export async function getTotalBounds(spaceId: string) {
+  const r = await db.transaction.aggregate({
+    // Datas antes de 1970 (digitadas errado) não esticam o relatório.
+    where: { spaceId, date: { gte: dateFromISO("1970-01-01") } },
+    _min: { date: true },
+  });
+  return totalPeriodBounds(r._min.date ? toISODate(r._min.date) : null);
+}
+
+/**
  * Período pedido na URL. No plano Grátis, sempre os últimos meses liberados.
  * Personalizado: datas inválidas viram o mês atual até hoje; invertidas são
- * trocadas; mais de 10 anos é cortado no começo.
+ * trocadas; mais de 10 anos é cortado no começo. Total: `totalBounds` (veja
+ * `loadReportPeriod`).
  */
-export function resolveReportPeriod(params: ReportPeriodParams, limited: boolean): ReportPeriod {
+export function resolveReportPeriod(
+  params: ReportPeriodParams,
+  limited: boolean,
+  totalBounds?: { from: string; to: string },
+): ReportPeriod {
   const month = currentMonth();
   if (limited) return wholeMonths(FREE_REPORT_PERIOD, freeHistoryStart(month), month);
   const v = firstValue(params.periodo);
   if (v === "ano") return wholeMonths("ano", `${month.slice(0, 4)}-01`, month);
+  if (v === "total") return { key: "total", ...(totalBounds ?? totalPeriodBounds(null)) };
   if (v === "mes") {
     const m = firstValue(params.mes);
     const chosen = isValidMonth(m) && isReportDate(`${m}-01`) ? m : month;
@@ -84,13 +114,20 @@ export function resolveReportPeriod(params: ReportPeriodParams, limited: boolean
   return wholeMonths(String(n), addMonths(month, -(n - 1)), month);
 }
 
+/** Como `resolveReportPeriod`, buscando no banco o começo e o fim do período "Total". */
+export async function loadReportPeriod(spaceId: string, params: ReportPeriodParams, limited: boolean) {
+  const wantsTotal = !limited && firstValue(params.periodo) === "total";
+  return resolveReportPeriod(params, limited, wantsTotal ? await getTotalBounds(spaceId) : undefined);
+}
+
 /** O período cobre só meses inteiros (do dia 1 ao último dia)? */
 export function isWholeMonths(period: ReportPeriod) {
   return period.from.endsWith("-01") && period.to === lastDayOfMonth(period.to.slice(0, 7));
 }
 
 /** "Maio de 2026", "Julho de 2026 – dezembro de 2026" ou "15/03/2026 – 10/05/2026". */
-export function periodLabel(period: ReportPeriod) {
+export function periodLabel(period: ReportPeriod): string {
+  if (period.key === "total") return `Todo o período (${periodLabel({ ...period, key: "" }).toLowerCase()})`;
   if (isWholeMonths(period)) {
     const a = period.from.slice(0, 7);
     const b = period.to.slice(0, 7);
@@ -106,8 +143,16 @@ export function periodQuery(period: ReportPeriod) {
   return `periodo=${period.key}`;
 }
 
+/** Link para Despesas ou Receitas com os mesmos lançamentos do período (ex.: o que falta pagar). */
+export function periodTransactionsQuery(period: ReportPeriod) {
+  if (period.key === "total") return "ver=total";
+  if (period.key === "mes") return `mes=${period.from.slice(0, 7)}`;
+  return `ver=personalizado&de=${period.from}&ate=${period.to}`;
+}
+
 /** Trecho do nome do arquivo: "2026-05", "2026-07_2026-12" ou "2026-03-15_2026-05-10". */
 export function periodFileName(period: ReportPeriod) {
+  if (period.key === "total") return "total";
   if (isWholeMonths(period)) {
     const a = period.from.slice(0, 7);
     const b = period.to.slice(0, 7);
@@ -161,8 +206,15 @@ export async function getReportData(ctx: AppContext, period: ReportPeriod, view?
     ? await db.account.findMany({ where: { spaceId: ctx.spaceId, ownerId: memberId }, select: { id: true } })
     : [];
 
-  const [flows, balances, expenseCats, incomeCats, memberTotals, topExpenses] = await Promise.all([
-    getFlowSeries(ctx.spaceId, buckets, byMember),
+  // Receitas e despesas do relatório: só o que já foi recebido/pago. Num
+  // pagamento parcial, a parte paga é um lançamento pago e o resto fica
+  // pendente, então só a parte paga entra. O pendente aparece à parte.
+  const done = { ...byMember, paid: true };
+  // No "Total", o quadro de pendentes pega tudo o que falta, inclusive o que vence depois.
+  const isTotal = period.key === "total";
+  const pendingWhere = { spaceId: ctx.spaceId, paid: false, type: { in: ["INCOME" as const, "EXPENSE" as const] }, ...byMember };
+  const [flows, balances, expenseCats, incomeCats, memberTotals, topExpenses, pendingRows, overdueRows] = await Promise.all([
+    getFlowSeries(ctx.spaceId, buckets, done),
     memberId
       ? getAccountsBalanceSeries(
           ctx.spaceId,
@@ -170,16 +222,38 @@ export async function getReportData(ctx: AppContext, period: ReportPeriod, view?
           buckets,
         )
       : getNetWorthSeries(ctx.spaceId, buckets),
-    getCategoryBreakdown(ctx.spaceId, range, "EXPENSE", byMember),
-    getCategoryBreakdown(ctx.spaceId, range, "INCOME", byMember),
-    ctx.isFamily && !memberId ? getMemberBreakdown(ctx.spaceId, range) : Promise.resolve(null),
+    getCategoryBreakdown(ctx.spaceId, range, "EXPENSE", done),
+    getCategoryBreakdown(ctx.spaceId, range, "INCOME", done),
+    ctx.isFamily && !memberId ? getMemberBreakdown(ctx.spaceId, range, { paid: true }) : Promise.resolve(null),
     db.transaction.findMany({
-      where: { spaceId: ctx.spaceId, type: "EXPENSE", date: { gte: range.start, lt: range.end }, ...byMember },
+      where: { spaceId: ctx.spaceId, type: "EXPENSE", date: { gte: range.start, lt: range.end }, ...done },
       include: transactionInclude,
       orderBy: { amountCents: "desc" },
       take: 8,
     }),
+    db.transaction.groupBy({
+      by: ["type"],
+      where: { ...pendingWhere, date: isTotal ? undefined : { gte: range.start, lt: range.end } },
+      _sum: { amountCents: true },
+      _count: { _all: true },
+    }),
+    db.transaction.groupBy({
+      by: ["type"],
+      where: { ...pendingWhere, date: { gte: isTotal ? undefined : range.start, lt: dateFromISO(todayISO()) } },
+      _count: { _all: true },
+    }),
   ]);
+
+  // O que ainda falta receber/pagar no período (e quanto disso já venceu).
+  const pendingOf = (type: "INCOME" | "EXPENSE") => {
+    const row = pendingRows.find((r) => r.type === type);
+    return {
+      cents: row?._sum.amountCents ?? 0,
+      count: row?._count._all ?? 0,
+      overdue: overdueRows.find((r) => r.type === type)?._count._all ?? 0,
+    };
+  };
+  const pending = { income: pendingOf("INCOME"), expense: pendingOf("EXPENSE") };
 
   const series = flows.map((s) => ({ ...s, label: label(s.key), fullLabel: fullLabel(s.key) }));
   const netWorth = balances.map((n) => ({ ...n, label: label(n.key), fullLabel: fullLabel(n.key) }));
@@ -210,6 +284,8 @@ export async function getReportData(ctx: AppContext, period: ReportPeriod, view?
     incomeCats,
     members,
     topExpenses,
+    /** Pendentes do período (fora dos totais): a receber e a pagar. */
+    pending,
     totals: {
       income,
       expense,

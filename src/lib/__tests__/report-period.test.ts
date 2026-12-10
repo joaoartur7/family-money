@@ -4,7 +4,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/auth", () => ({ getContext: vi.fn() }));
 
-import { isReportDate, periodFileName, periodLabel, periodQuery, resolveReportPeriod } from "@/lib/report/data";
+import {
+  isReportDate,
+  periodFileName,
+  periodLabel,
+  periodQuery,
+  periodTransactionsQuery,
+  resolveReportPeriod,
+  totalPeriodBounds,
+} from "@/lib/report/data";
 
 beforeAll(() => {
   vi.useFakeTimers();
@@ -80,5 +88,25 @@ describe("período dos relatórios", () => {
     expect(periodFileName(may)).toBe("2026-05");
     expect(periodFileName(half)).toBe("2026-07_2026-12");
     expect(periodFileName(custom)).toBe("2026-03-15_2026-05-10");
+  });
+
+  it("total: do mês do primeiro lançamento até o mês atual", () => {
+    expect(totalPeriodBounds("2024-03-15", "2026-12-10")).toEqual({ from: "2024-03-01", to: "2026-12-31" });
+    expect(totalPeriodBounds(null, "2026-12-10")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(totalPeriodBounds("2027-05-01", "2026-12-10")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    const bounds = { from: "2024-03-01", to: "2026-12-31" };
+    expect(resolveReportPeriod({ periodo: "total" }, false, bounds)).toEqual({ key: "total", ...bounds });
+    // No Grátis, continua nos últimos meses.
+    expect(resolveReportPeriod({ periodo: "total" }, true, bounds).key).toBe("3");
+  });
+
+  it("total: nome, link, arquivo e link para Despesas/Receitas", () => {
+    const total = { key: "total", from: "2024-03-01", to: "2026-12-31" };
+    expect(periodLabel(total)).toBe("Todo o período (março de 2024 – dezembro de 2026)");
+    expect(periodQuery(total)).toBe("periodo=total");
+    expect(periodFileName(total)).toBe("total");
+    expect(periodTransactionsQuery(total)).toBe("ver=total");
+    expect(periodTransactionsQuery({ key: "mes", from: "2026-05-01", to: "2026-05-31" })).toBe("mes=2026-05");
+    expect(periodTransactionsQuery({ key: "6", from: "2026-07-01", to: "2026-12-31" })).toBe("ver=personalizado&de=2026-07-01&ate=2026-12-31");
   });
 });

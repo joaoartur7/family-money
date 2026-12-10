@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownCircle, ArrowUpCircle, Download, FileDown, Lock, PiggyBank, Scale } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, ChevronRight, CircleDashed, Download, FileDown, Lock, PiggyBank, Scale } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { FREE_LIMITS } from "@/lib/billing/plans";
 import { getPlanLimits } from "@/lib/limits";
-import { getReportData, periodLabel as formatPeriod, periodQuery, resolveReportPeriod } from "@/lib/report/data";
+import { getReportData, loadReportPeriod, periodLabel as formatPeriod, periodQuery, periodTransactionsQuery } from "@/lib/report/data";
 import { formatDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { cn, percent } from "@/lib/utils";
@@ -25,10 +25,15 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
   const ctx = await getContext();
   const sp = await searchParams;
   const limits = await getPlanLimits();
-  const period = resolveReportPeriod(sp, limits.limited);
+  const period = await loadReportPeriod(ctx.spaceId, sp, limits.limited);
   const view = resolveMemberView(ctx, sp.membro);
   const mq = memberQuery(view);
-  const { granularity, series, netWorth, expenseCats, incomeCats, members, topExpenses, totals, member } = await getReportData(ctx, period, view);
+  const { granularity, series, netWorth, expenseCats, incomeCats, members, topExpenses, totals, member, pending } = await getReportData(
+    ctx,
+    period,
+    view,
+  );
+  const pendingQuery = `${periodTransactionsQuery(period)}&aba=pendentes${mq}`;
   const daily = granularity === "day";
   // Dia a dia, o histórico mostra só os dias com lançamentos.
   const historyRows = (daily ? series.filter((s) => s.income || s.expense) : series).toReversed();
@@ -76,13 +81,19 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
       {limits.limited ? (
         <UpgradeNotice className="mb-6">
           No plano Grátis, os relatórios mostram os últimos {FREE_LIMITS.reportMonths} meses. Assine o Premium para ver 6 e 12 meses, o
-          ano inteiro, um mês específico ou o período que quiser, e baixar o relatório em PDF e seus lançamentos em CSV.
+          ano inteiro, o total, um mês específico ou o período que quiser, e baixar o relatório em PDF e seus lançamentos em CSV.
         </UpgradeNotice>
       ) : null}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Receitas no período" value={formatBRL(income)} icon={<ArrowUpCircle />} accent="income" />
-        <StatCard label="Despesas no período" value={formatBRL(expense)} icon={<ArrowDownCircle />} accent="expense" hint={`Média de ${formatBRL(avgExpense)}/${avgUnit}`} />
+        <StatCard label="Receitas no período" value={formatBRL(income)} icon={<ArrowUpCircle />} accent="income" hint="Só o que já foi recebido" />
+        <StatCard
+          label="Despesas no período"
+          value={formatBRL(expense)}
+          icon={<ArrowDownCircle />}
+          accent="expense"
+          hint={`Só o que já foi pago · média de ${formatBRL(avgExpense)}/${avgUnit}`}
+        />
         <StatCard label="Resultado" value={formatBRL(net)} icon={<Scale />} accent={net >= 0 ? "primary" : "expense"} hint={net >= 0 ? "Receitas superaram despesas" : "Despesas superaram receitas"} />
         <StatCard
           label="Taxa de poupança"
@@ -92,9 +103,54 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
         />
       </div>
 
+      {/* O que ainda falta: fica fora dos totais acima. */}
+      <Card className="mt-4 overflow-hidden">
+        <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+          {(
+            [
+              { key: "income", label: "A receber", path: "/receitas", data: pending.income, late: ["atrasada", "atrasadas"] },
+              { key: "expense", label: "A pagar", path: "/despesas", data: pending.expense, late: ["vencida", "vencidas"] },
+            ] as const
+          ).map((p) => (
+            <Link
+              key={p.key}
+              href={`${p.path}?${pendingQuery}`}
+              className="group flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-2/50"
+            >
+              <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning [&_svg]:size-[18px]">
+                <CircleDashed />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-medium text-muted">{p.label}</span>
+                <span className="block text-[12px] text-subtle">
+                  {p.data.count === 0 ? (
+                    "Nada pendente no período"
+                  ) : (
+                    <>
+                      {p.data.count} {p.data.count === 1 ? "lançamento" : "lançamentos"}
+                      {p.data.overdue > 0 ? (
+                        <span className="font-medium text-danger">
+                          {" "}
+                          · {p.data.overdue} {p.data.overdue === 1 ? p.late[0] : p.late[1]}
+                        </span>
+                      ) : null}
+                    </>
+                  )}
+                </span>
+              </span>
+              <span className="tabular shrink-0 text-[17px] font-semibold text-fg">{formatBRL(p.data.cents)}</span>
+              <ChevronRight className="size-4 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          ))}
+        </div>
+        <p className="border-t border-border bg-surface-2/40 px-5 py-2 text-[12px] text-muted">
+          Ainda não entram nos totais, gráficos e tabelas do relatório, que contam só o que já foi recebido ou pago.
+        </p>
+      </Card>
+
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <Card>
-          <CardHeader title="Receitas x despesas" description={daily ? "Total por dia" : "Total por mês"} />
+          <CardHeader title="Receitas x despesas" description={daily ? "Recebido e pago por dia" : "Recebido e pago por mês"} />
           <div className="p-5 pt-4">
             <CashflowChart
               data={series.map((s) => ({ label: s.label, fullLabel: s.fullLabel, income: s.income, expense: s.expense }))}
@@ -229,7 +285,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
         </Card>
 
         <Card className="overflow-hidden">
-          <CardHeader title="Maiores despesas" description="Os lançamentos de maior valor no período" />
+          <CardHeader title="Maiores despesas" description="Os maiores gastos já pagos no período" />
           {topExpenses.length ? (
             <ol className="mt-3 divide-y divide-border">
               {topExpenses.map((t, i) => (
