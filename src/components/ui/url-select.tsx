@@ -41,7 +41,7 @@ export function UrlSelect({
   return (
     <label
       className={cn(
-        "relative inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-surface pl-3 pr-2 text-sm font-medium text-fg focus-within:border-primary focus-within:ring-4 focus-within:ring-[var(--ring)] [&>svg:first-child]:size-4 [&>svg:first-child]:shrink-0",
+        "relative inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-surface pl-3 dark:border-border-strong pr-2 text-sm font-medium text-fg focus-within:border-primary focus-within:ring-4 focus-within:ring-[var(--ring)] [&>svg:first-child]:size-4 [&>svg:first-child]:shrink-0",
         value && "border-primary/40 bg-primary-soft text-primary",
         className,
       )}

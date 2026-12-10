@@ -144,6 +144,18 @@
   [data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
     filter: invert(1);
   }
+
+  /* Lista aberta dos seletores: sem cor própria, o Windows usa fundo branco
+     (o seletor é transparente) com o texto claro do tema escuro. */
+  select option {
+    background-color: var(--surface);
+    color: var(--fg);
+  }
+
+  select option:checked {
+    background-color: var(--surface-3);
+    color: var(--fg);
+  }
 }
 
 @layer utilities {
