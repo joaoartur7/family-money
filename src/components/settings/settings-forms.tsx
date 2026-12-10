@@ -14,15 +14,6 @@ import { Modal } from "@/components/ui/modal";
 import { RowMenu } from "@/components/ui/row-menu";
 import { CATEGORY_ICON_KEYS, COLOR_SWATCHES, PALETTE } from "@/lib/defaults";
 
-function SuccessNote({ children }: { children?: ReactNode }) {
-  if (!children) return null;
-  return (
-    <p role="status" className="text-[13px] font-medium text-success">
-      {children}
-    </p>
-  );
-}
-
 export function ProfileForm({ name, email, color }: { name: string; email: string; color: string }) {
   const [state, action, pending] = useActionForm(updateProfileAction);
   const fe = state?.fieldErrors ?? {};
@@ -41,7 +32,6 @@ export function ProfileForm({ name, email, color }: { name: string; email: strin
       </Field>
       {state && !state.ok && !Object.keys(fe).length ? <FormError>{state.error}</FormError> : null}
       <div className="flex items-center justify-end gap-3">
-        <SuccessNote>{state?.ok ? state.message : null}</SuccessNote>
         <SubmitButton pending={pending} pendingText="Salvando...">Salvar perfil</SubmitButton>
       </div>
     </form>
@@ -64,7 +54,6 @@ export function PasswordForm() {
       </div>
       {state && !state.ok && !Object.keys(fe).length ? <FormError>{state.error}</FormError> : null}
       <div className="flex items-center justify-end gap-3">
-        <SuccessNote>{state?.ok ? state.message : null}</SuccessNote>
         <SubmitButton pending={pending} variant="outline" pendingText="Alterando...">
           Alterar senha
         </SubmitButton>

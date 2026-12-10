@@ -10,6 +10,7 @@ import {
   isValidISODate,
   isValidMonth,
   monthLabel,
+  resolveDateRange,
   monthsBetween,
   todayISO,
 } from "@/lib/dates";
@@ -122,6 +123,27 @@ describe("faturas de cartão", () => {
 
     it("pagamento parcial continua vencido", () => {
       expect(invoiceStatus({ ...base, invoiceMonth: "2026-12", today: "2026-12-20", paidCents: 20000 })).toBe("overdue");
+    });
+  });
+
+  describe("resolveDateRange (Despesas/Receitas e relatórios: de/até)", () => {
+    const today = "2026-12-10";
+
+    it("usa as datas pedidas e troca se vierem invertidas", () => {
+      expect(resolveDateRange("2026-03-15", "2026-05-10", 10, today)).toEqual({ from: "2026-03-15", to: "2026-05-10" });
+      expect(resolveDateRange("2026-05-10", "2026-03-15", 10, today)).toEqual({ from: "2026-03-15", to: "2026-05-10" });
+    });
+
+    it("sem datas válidas: do dia 1 do mês até hoje", () => {
+      expect(resolveDateRange(undefined, undefined, 10, today)).toEqual({ from: "2026-12-01", to: "2026-12-10" });
+      expect(resolveDateRange("2026-02-30", "abc", 10, today)).toEqual({ from: "2026-12-01", to: "2026-12-10" });
+      expect(resolveDateRange(undefined, "2026-07-20", 10, today)).toEqual({ from: "2026-07-01", to: "2026-07-20" });
+      expect(resolveDateRange("1969-12-31", "2026-07-20", 10, today).from).toBe("2026-07-01");
+    });
+
+    it("corta o começo para caber no máximo de anos", () => {
+      expect(resolveDateRange("1990-01-01", "2026-05-10", 10, today).from).toBe("2016-05-11");
+      expect(resolveDateRange("2020-01-01", "2026-05-10", 1, today).from).toBe("2025-05-11");
     });
   });
 });

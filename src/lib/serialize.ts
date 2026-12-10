@@ -33,6 +33,11 @@ export function serializeTransactions(rows: TransactionRow[], ctx: AppContext, l
       installmentTotal: t.installmentTotal,
       /** Cobrança de uma assinatura no cartão. */
       recurrence: t.recurrence ? { id: t.recurrence.id, active: t.recurrence.active, kind: t.recurrence.kind } : null,
+      /** Quanto deste lançamento já foi pago/recebido em partes (o valor acima é o que falta). */
+      partsPaidCents: t.parts.reduce((s, p) => s + p.amountCents, 0),
+      /** Esta é a parte paga de outro lançamento; `partOfPending`: o original ainda está a pagar. */
+      isPart: !!t.partOfId,
+      partOfPending: t.partOf ? !t.partOf.paid : false,
       locked,
       canEdit: canModify(ctx, t.createdById) && !locked,
       initial:

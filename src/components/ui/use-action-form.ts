@@ -2,9 +2,12 @@
 
 import { startTransition, useActionState, useCallback, useEffect, useRef, type FormEvent } from "react";
 import type { ActionResult } from "@/lib/action";
+import { toast } from "@/components/ui/toast";
 
 /**
  * `useActionState` + callback de sucesso. Retorna [state, onSubmit, pending].
+ * Quando a ação dá certo e devolve uma mensagem ("Despesa criada."), ela
+ * aparece num aviso rápido (toast).
  *
  * O envio é feito por `onSubmit` (e não por `<form action>`) para que o React
  * não limpe os campos automaticamente: em caso de erro de validação o usuário
@@ -22,7 +25,9 @@ export function useActionForm(
   });
 
   useEffect(() => {
-    if (state?.ok) callback.current?.(state);
+    if (!state?.ok) return;
+    if (state.message) toast(state.message);
+    callback.current?.(state);
   }, [state]);
 
   const onSubmit = useCallback(

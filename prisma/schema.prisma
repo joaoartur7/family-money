@@ -189,22 +189,28 @@ model Transaction {
   /// Cobrança gerada por uma assinatura (Recurrence) e o mês ("YYYY-MM") dela.
   recurrenceId       String?
   recurrenceMonth    String?
+  /// Pagamento parcial: esta é a parte já paga (ou recebida) de outro lançamento,
+  /// que ficou só com o restante.
+  partOfId           String?
 
   memberId    String? // membro responsável pelo lançamento
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  space      Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  category   Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  account    Account?    @relation("TransactionAccount", fields: [accountId], references: [id], onDelete: Cascade)
-  toAccount  Account?    @relation("TransactionToAccount", fields: [toAccountId], references: [id], onDelete: Cascade)
-  card       CreditCard? @relation(fields: [cardId], references: [id], onDelete: Cascade)
-  recurrence Recurrence? @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
-  member     User?       @relation("TransactionMember", fields: [memberId], references: [id], onDelete: SetNull)
-  createdBy  User?       @relation("TransactionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  space      Space         @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  category   Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  account    Account?      @relation("TransactionAccount", fields: [accountId], references: [id], onDelete: Cascade)
+  toAccount  Account?      @relation("TransactionToAccount", fields: [toAccountId], references: [id], onDelete: Cascade)
+  card       CreditCard?   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  recurrence Recurrence?   @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
+  member     User?         @relation("TransactionMember", fields: [memberId], references: [id], onDelete: SetNull)
+  createdBy  User?         @relation("TransactionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  partOf     Transaction?  @relation("TransactionParts", fields: [partOfId], references: [id], onDelete: SetNull)
+  parts      Transaction[] @relation("TransactionParts")
 
   @@unique([recurrenceId, recurrenceMonth])
+  @@index([partOfId])
   @@index([spaceId, date])
   @@index([cardId, invoiceMonth])
   @@index([installmentGroupId])

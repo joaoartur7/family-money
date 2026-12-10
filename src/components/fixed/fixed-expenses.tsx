@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   CircleDashed,
   CreditCard,
+  HandCoins,
   House,
   Loader2,
   Pencil,
@@ -24,6 +25,7 @@ import { Badge } from "@/components/ui/misc";
 import { RowMenu } from "@/components/ui/row-menu";
 import { CategoryIcon } from "@/components/category-icon";
 import { FixedExpenseForm } from "@/components/fixed/fixed-expense-form";
+import { PayPartForm } from "@/components/transactions/pay-part-form";
 import { formatBRL } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { FormOptions } from "@/lib/options";
@@ -57,24 +59,38 @@ export function FixedExpenses({
   options,
   type = "EXPENSE",
   premium = true,
+  monthName,
 }: {
   data: FixedExpenses;
   options: FormOptions;
   type?: "INCOME" | "EXPENSE";
   /** No plano Grátis o quadro aparece só como convite para o Premium. */
   premium?: boolean;
+  /** Nome do mês mostrado ("dezembro de 2026"), quando a página não está na visão por mês. */
+  monthName?: string;
 }) {
   if (!premium) {
     return <FixedUpsell income={type === "INCOME"} paused={data.items.filter((i) => i.kind !== "SUBSCRIPTION").length} />;
   }
-  return <FixedExpensesList data={data} options={options} type={type} />;
+  return <FixedExpensesList data={data} options={options} type={type} monthName={monthName} />;
 }
 
-function FixedExpensesList({ data, options, type }: { data: FixedExpenses; options: FormOptions; type: "INCOME" | "EXPENSE" }) {
+function FixedExpensesList({
+  data,
+  options,
+  type,
+  monthName,
+}: {
+  data: FixedExpenses;
+  options: FormOptions;
+  type: "INCOME" | "EXPENSE";
+  monthName?: string;
+}) {
   const income = type === "INCOME";
   const [creating, setCreating] = useState<null | "choose" | "BILL" | "FINANCING">(null);
   const [editing, setEditing] = useState<FixedItem | null>(null);
   const [ending, setEnding] = useState<FixedItem | null>(null);
+  const [payingPart, setPayingPart] = useState<FixedItem | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -113,7 +129,7 @@ function FixedExpensesList({ data, options, type }: { data: FixedExpenses; optio
         description={
           items.length ? (
             <>
-              {formatBRL(summary.totalCents)} no mês ·{" "}
+              {formatBRL(summary.totalCents)} {monthName ? `em ${monthName}` : "no mês"} ·{" "}
               {summary.pendingCents > 0 ? (
                 <span className={cn(summary.lateCount > 0 ? "text-danger" : "text-warning", "font-medium")}>
                   falta {income ? "receber" : "pagar"} {formatBRL(summary.pendingCents)}
@@ -196,6 +212,13 @@ function FixedExpensesList({ data, options, type }: { data: FixedExpenses; optio
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1.5">
                   <span className="tabular text-[14px] font-semibold text-fg">{formatBRL(item.amountCents)}</span>
+                  {item.partialPaidCents > 0 && item.status !== "paid" ? (
+                    <span className="tabular -mt-1 text-right text-[11px] leading-tight text-muted">
+                      {formatBRL(item.partialPaidCents)} já {income ? "recebido" : "pago"}
+                      <br />
+                      falta {formatBRL(item.amountCents - item.partialPaidCents)}
+                    </span>
+                  ) : null}
                   {showPay ? (
                     <div className="hidden sm:block">
                       <PayButton busy={busyId === item.id} onClick={() => togglePaid(item)} label={income ? "Recebi" : "Paguei"} />
@@ -206,6 +229,12 @@ function FixedExpensesList({ data, options, type }: { data: FixedExpenses; optio
                   <RowMenu
                     items={[
                       { label: "Editar", icon: <Pencil />, onSelect: () => setEditing(item), hidden: !item.canEdit },
+                      {
+                        label: income ? "Receber uma parte" : "Pagar uma parte",
+                        icon: <HandCoins />,
+                        onSelect: () => setPayingPart(item),
+                        hidden: !showPay || item.amountCents - item.partialPaidCents < 2,
+                      },
                       {
                         label: income ? "Desmarcar recebimento" : "Desmarcar pagamento",
                         icon: <CircleDashed />,
@@ -227,6 +256,24 @@ function FixedExpensesList({ data, options, type }: { data: FixedExpenses; optio
           })}
         </ul>
       )}
+
+      <Modal
+        open={!!payingPart}
+        onClose={() => setPayingPart(null)}
+        title={income ? "Receber uma parte" : "Pagar uma parte"}
+        size="sm"
+      >
+        {payingPart?.txId ? (
+          <PayPartForm
+            key={payingPart.txId}
+            id={payingPart.txId}
+            income={income}
+            description={payingPart.description}
+            remainingCents={payingPart.amountCents - payingPart.partialPaidCents}
+            onDone={() => setPayingPart(null)}
+          />
+        ) : null}
+      </Modal>
 
       <Modal
         open={!!creating}

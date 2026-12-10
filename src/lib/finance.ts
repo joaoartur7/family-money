@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import {
   addMonths,
   dateFromISO,
+  dayRange,
   invoiceDates,
   invoiceMonthFor,
   invoiceStatus,
@@ -156,25 +157,45 @@ export type CardSummary = Awaited<ReturnType<typeof getCardsSummary>>[number];
 /* Totais e séries                                                      */
 /* ------------------------------------------------------------------ */
 
+/** Totais de receitas e despesas de um mês (pagos, pendentes e quantidades). */
 export async function getMonthTotals(spaceId: string, month: string, extra: Prisma.TransactionWhereInput = {}) {
-  const { start, end } = monthRange(month);
+  return getRangeTotals(spaceId, monthRange(month), extra);
+}
+
+/** Totais de receitas e despesas no intervalo [start, end). */
+export async function getRangeTotals(spaceId: string, range: { start: Date; end: Date }, extra: Prisma.TransactionWhereInput = {}) {
   const rows = await db.transaction.groupBy({
     by: ["type", "paid"],
-    where: { spaceId, date: { gte: start, lt: end }, type: { in: ["INCOME", "EXPENSE"] }, ...extra },
+    where: { spaceId, date: { gte: range.start, lt: range.end }, type: { in: ["INCOME", "EXPENSE"] }, ...extra },
     _sum: { amountCents: true },
     _count: { _all: true },
   });
-  const out = { income: 0, expense: 0, incomePending: 0, expensePending: 0, incomeCount: 0, expenseCount: 0 };
+  const out = {
+    income: 0,
+    expense: 0,
+    incomePending: 0,
+    expensePending: 0,
+    incomeCount: 0,
+    expenseCount: 0,
+    incomePendingCount: 0,
+    expensePendingCount: 0,
+  };
   for (const r of rows) {
     const v = r._sum.amountCents ?? 0;
     if (r.type === "INCOME") {
       out.income += v;
       out.incomeCount += r._count._all;
-      if (!r.paid) out.incomePending += v;
+      if (!r.paid) {
+        out.incomePending += v;
+        out.incomePendingCount += r._count._all;
+      }
     } else {
       out.expense += v;
       out.expenseCount += r._count._all;
-      if (!r.paid) out.expensePending += v;
+      if (!r.paid) {
+        out.expensePending += v;
+        out.expensePendingCount += r._count._all;
+      }
     }
   }
   return out;
@@ -373,30 +394,36 @@ export const transactionInclude = {
   card: { select: { id: true, name: true, color: true } },
   member: { select: { id: true, name: true, color: true } },
   recurrence: { select: { id: true, active: true, kind: true } },
+  /** Partes já pagas/recebidas deste lançamento (pagamento parcial). */
+  parts: { where: { paid: true }, select: { amountCents: true } },
+  partOf: { select: { paid: true } },
 } satisfies Prisma.TransactionInclude;
 
 export type TransactionRow = Prisma.TransactionGetPayload<{ include: typeof transactionInclude }>;
 
-export async function listTransactions(
-  spaceId: string,
-  opts: {
-    type?: "INCOME" | "EXPENSE" | "TRANSFER";
-    month?: string;
-    categoryId?: string;
-    memberId?: string;
-    source?: string; // "acc:<id>" | "card:<id>"
-    /** Só lançamentos que saem ou entram nestas contas (ex.: transferências de um membro). */
-    accountIds?: string[];
-    q?: string;
-    status?: "paid" | "pending";
-    /** Apenas lançamentos até esta data ("YYYY-MM-DD"), ex.: para ignorar parcelas futuras. */
-    until?: string;
-    take?: number;
-  },
-) {
+export type TransactionQuery = {
+  type?: "INCOME" | "EXPENSE" | "TRANSFER";
+  month?: string;
+  categoryId?: string;
+  memberId?: string;
+  source?: string; // "acc:<id>" | "card:<id>"
+  /** Só lançamentos que saem ou entram nestas contas (ex.: transferências de um membro). */
+  accountIds?: string[];
+  q?: string;
+  status?: "paid" | "pending";
+  /** Apenas lançamentos até esta data ("YYYY-MM-DD"), ex.: para ignorar parcelas futuras. */
+  until?: string;
+  /** Período personalizado: de `from` a `to` ("YYYY-MM-DD"), inclusive. */
+  range?: { from: string; to: string };
+};
+
+export function transactionWhere(spaceId: string, opts: TransactionQuery): Prisma.TransactionWhereInput {
   const where: Prisma.TransactionWhereInput = { spaceId };
   if (opts.type) where.type = opts.type;
-  if (opts.month) {
+  if (opts.range) {
+    const { start, end } = dayRange(opts.range.from, opts.range.to);
+    where.date = { gte: start, lt: end };
+  } else if (opts.month) {
     const { start, end } = monthRange(opts.month);
     where.date = { gte: start, lt: end };
   } else if (opts.until) {
@@ -410,13 +437,34 @@ export async function listTransactions(
   if (opts.q) where.description = { contains: opts.q, mode: "insensitive" };
   if (opts.status === "paid") where.paid = true;
   if (opts.status === "pending") where.paid = false;
+  return where;
+}
 
+export async function listTransactions(
+  spaceId: string,
+  opts: TransactionQuery & {
+    take?: number;
+    /** "asc": mais antigos primeiro (ex.: o que falta pagar, do mais atrasado). Padrão: mais recentes. */
+    order?: "asc" | "desc";
+  },
+) {
+  const order = opts.order ?? "desc";
   return db.transaction.findMany({
-    where,
+    where: transactionWhere(spaceId, opts),
     include: transactionInclude,
-    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    orderBy: [{ date: order }, { createdAt: order }],
     take: opts.take,
   });
+}
+
+/** Quantos lançamentos atendem aos filtros e a soma dos valores. */
+export async function summarizeTransactions(spaceId: string, opts: TransactionQuery) {
+  const r = await db.transaction.aggregate({
+    where: transactionWhere(spaceId, opts),
+    _sum: { amountCents: true },
+    _count: { _all: true },
+  });
+  return { count: r._count._all, sumCents: r._sum.amountCents ?? 0 };
 }
 
 /** Contas a pagar/receber pendentes: vencidas ou nos próximos `days` dias. */

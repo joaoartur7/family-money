@@ -3,6 +3,7 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { ServiceWorkerSetup } from "@/components/pwa/install-app";
+import { Toaster } from "@/components/ui/toast";
 import { INSTALL_SCRIPT } from "@/lib/pwa";
 
 export const metadata: Metadata = {
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full">
         {children}
+        <Toaster />
         <ServiceWorkerSetup />
       </body>
     </html>

@@ -49,7 +49,7 @@ export async function saveBudgetAction(_prev: ActionResult, formData: FormData):
     });
   }
   revalidatePath("/", "layout");
-  return ok("Limite salvo.");
+  return ok(existing ? "Limite atualizado." : "Limite criado.");
 }
 
 export async function deleteBudgetAction(id: string): Promise<ActionResult> {

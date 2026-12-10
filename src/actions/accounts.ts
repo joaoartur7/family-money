@@ -61,7 +61,7 @@ export async function saveAccountAction(_prev: ActionResult, formData: FormData)
     await db.account.create({ data: { ...data, spaceId: ctx.spaceId, createdById: ctx.user.id } });
   }
   revalidatePath("/", "layout");
-  return ok("Conta salva.");
+  return ok(id ? "Conta atualizada." : "Conta criada.");
 }
 
 export async function toggleArchiveAccountAction(id: string): Promise<ActionResult> {

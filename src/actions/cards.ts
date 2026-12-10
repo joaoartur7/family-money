@@ -80,7 +80,7 @@ export async function saveCardAction(_prev: ActionResult, formData: FormData): P
     await db.creditCard.create({ data: { ...data, spaceId: ctx.spaceId, createdById: ctx.user.id } });
   }
   revalidatePath("/", "layout");
-  return ok("Cartão salvo.");
+  return ok(id ? "Cartão atualizado." : "Cartão criado.");
 }
 
 export async function deleteCardAction(id: string): Promise<ActionResult> {

@@ -23,6 +23,7 @@ export function FilterBar({
     const params = new URLSearchParams(searchParams.toString());
     if (value) params.set(name, value);
     else params.delete(name);
+    params.delete("pagina");
     startTransition(() => router.replace(`${pathname}?${params.toString()}`, { scroll: false }));
   }
 
@@ -75,8 +76,8 @@ export function FilterBar({
           onClick={() => {
             setQ("");
             const params = new URLSearchParams();
-            // Mantém o mês e o membro escolhido no topo da página.
-            for (const keep of ["mes", "membro"]) {
+            // Mantém o mês, a visão (mês/total), a aba e o membro escolhidos.
+            for (const keep of ["mes", "ver", "de", "ate", "aba", "membro"]) {
               const v = searchParams.get(keep);
               if (v) params.set(keep, v);
             }

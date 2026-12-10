@@ -8,7 +8,7 @@ import { canModify, getContext } from "@/lib/auth";
 import { lockedReason } from "@/lib/limits";
 import { syncRecurrences } from "@/lib/recurrences";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
-import { splitInstallments } from "@/lib/money";
+import { formatBRL, splitInstallments } from "@/lib/money";
 import { addMonths, addMonthsToISODate, dateFromISO, invoiceMonthFor } from "@/lib/dates";
 import { dateField, moneyField } from "@/lib/form-fields";
 
@@ -133,7 +133,7 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
       },
     });
     revalidateAll();
-    return ok("Lançamento atualizado.");
+    return ok(data.type === "INCOME" ? "Receita atualizada." : "Despesa atualizada.");
   }
 
   const blocked = await lockedReason({ accounts: [accountId], cards: [card?.id] });
@@ -175,7 +175,7 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
       })),
     });
     revalidateAll();
-    return ok(`Compra lançada em ${parts.length}x.`);
+    return ok(`Despesa criada em ${parts.length}x.`);
   }
 
   await db.transaction.create({
@@ -192,7 +192,7 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
     },
   });
   revalidateAll();
-  return ok("Lançamento salvo.");
+  return ok(data.type === "INCOME" ? "Receita criada." : "Despesa criada.");
 }
 
 export async function deleteTransactionAction(id: string, scope: "one" | "group" = "one"): Promise<ActionResult> {
@@ -205,6 +205,16 @@ export async function deleteTransactionAction(id: string, scope: "one" | "group"
 
   if (scope === "group" && tx.installmentGroupId) {
     await db.transaction.deleteMany({ where: { spaceId: ctx.spaceId, installmentGroupId: tx.installmentGroupId } });
+  } else if (tx.partOfId) {
+    // Parte de um pagamento parcial: o valor volta para o lançamento original, se ele
+    // ainda estiver a pagar (assim o total continua o mesmo).
+    await db.$transaction([
+      db.transaction.updateMany({
+        where: { id: tx.partOfId, spaceId: ctx.spaceId, paid: false },
+        data: { amountCents: { increment: tx.amountCents } },
+      }),
+      db.transaction.delete({ where: { id } }),
+    ]);
   } else {
     await db.transaction.delete({ where: { id } });
   }
@@ -222,6 +232,72 @@ export async function togglePaidAction(id: string): Promise<ActionResult> {
   await db.transaction.update({ where: { id }, data: { paid: !tx.paid } });
   revalidateAll();
   return ok();
+}
+
+const PartSchema = z.object({
+  id: z.string().min(1),
+  amount: moneyField,
+});
+
+/**
+ * Paga (ou recebe) só uma parte de um lançamento pendente: a parte vira um
+ * lançamento pago, ligado ao original, e o original fica com o que falta.
+ * O total do mês não muda.
+ */
+export async function payPartAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const ctx = await getContext();
+  const parsed = PartSchema.safeParse({ id: formData.get("id") ?? "", amount: formData.get("amount") ?? "" });
+  if (!parsed.success) return fail("Revise os campos destacados.", zodFieldErrors(parsed.error.issues));
+  const { id, amount } = parsed.data;
+
+  const tx = await db.transaction.findFirst({ where: { id, spaceId: ctx.spaceId } });
+  if (!tx || tx.type === "TRANSFER") return fail("Lançamento não encontrado.");
+  const income = tx.type === "INCOME";
+  if (tx.cardId) return fail("Compras no cartão são quitadas pelo pagamento da fatura.");
+  if (tx.paid) return fail(income ? "Este lançamento já foi recebido." : "Este lançamento já foi pago.");
+  const blocked = await lockedReason({ accounts: [tx.accountId] });
+  if (blocked) return fail(blocked);
+
+  if (amount > tx.amountCents) {
+    const msg = `O valor passa do que falta ${income ? "receber" : "pagar"} (${formatBRL(tx.amountCents)}).`;
+    return fail(msg, { amount: msg });
+  }
+  // O valor todo: é o mesmo que marcar como pago.
+  if (amount === tx.amountCents) {
+    await db.transaction.update({ where: { id }, data: { paid: true } });
+    revalidateAll();
+    return ok(income ? "Recebimento registrado." : "Pagamento registrado.");
+  }
+
+  const done = await db.$transaction(async (trx) => {
+    // Só desconta se o lançamento continua pendente e com saldo (evita corrida entre cliques).
+    const { count } = await trx.transaction.updateMany({
+      where: { id, spaceId: ctx.spaceId, paid: false, amountCents: { gt: amount } },
+      data: { amountCents: { decrement: amount } },
+    });
+    if (!count) return false;
+    await trx.transaction.create({
+      data: {
+        spaceId: ctx.spaceId,
+        type: tx.type,
+        description: tx.description,
+        amountCents: amount,
+        date: tx.date,
+        paid: true,
+        categoryId: tx.categoryId,
+        accountId: tx.accountId,
+        memberId: tx.memberId,
+        partOfId: tx.id,
+        createdById: ctx.user.id,
+      },
+    });
+    return true;
+  });
+  if (!done) return fail("O lançamento mudou enquanto você registrava. Confira e tente de novo.");
+
+  revalidateAll();
+  const left = formatBRL(tx.amountCents - amount);
+  return ok(income ? `Recebimento parcial registrado. Falta receber ${left}.` : `Pagamento parcial registrado. Falta pagar ${left}.`);
 }
 
 const TransferSchema = z.object({
@@ -268,7 +344,7 @@ export async function saveTransferAction(_prev: ActionResult, formData: FormData
     },
   });
   revalidateAll();
-  return ok("Transferência registrada.");
+  return ok("Transferência criada.");
 }
 
 /** Encerra uma assinatura, conta fixa ou financiamento: o que já foi lançado continua no histórico. */

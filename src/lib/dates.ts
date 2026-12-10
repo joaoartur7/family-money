@@ -141,6 +141,25 @@ export function dayRange(from: string, to: string) {
   return { start: new Date(Date.UTC(y1, m1 - 1, d1)), end: new Date(Date.UTC(y2, m2 - 1, d2 + 1)) };
 }
 
+/** Data "YYYY-MM-DD" válida entre 1970 e 2100 (o que os filtros de período aceitam). */
+export function isRangeDate(value: unknown): value is string {
+  return isValidISODate(value) && value >= "1970-01-01" && value <= "2100-12-31";
+}
+
+/**
+ * Período de/até vindo da URL. Sem "até" válido: hoje; sem "de" válido: dia 1
+ * do mês do "até". Datas invertidas são trocadas e o período é cortado no
+ * começo para caber em `maxYears` anos.
+ */
+export function resolveDateRange(de: unknown, ate: unknown, maxYears = 10, today = todayISO()) {
+  let to = isRangeDate(ate) ? ate : today;
+  let from = isRangeDate(de) ? de : `${to.slice(0, 7)}-01`;
+  if (from > to) [from, to] = [to, from];
+  const earliest = addDaysISO(addMonthsToISODate(to, -12 * maxYears), 1);
+  if (from < earliest) from = earliest;
+  return { from, to };
+}
+
 /** Dias de `from` até `to` (inclusive), como "YYYY-MM-DD". */
 export function daysBetween(from: string, to: string) {
   const out: string[] = [];

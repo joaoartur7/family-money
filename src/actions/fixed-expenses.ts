@@ -226,21 +226,24 @@ export async function saveFixedExpenseAction(_prev: ActionResult, formData: Form
         recurrenceMonth: { gte: current },
         OR: [{ paid: false }, { cardId: { not: null } }],
       },
-      select: { id: true, recurrenceMonth: true },
+      select: { id: true, recurrenceMonth: true, parts: { select: { amountCents: true } } },
     });
     const newStartISO = toISODate(updated.startDate);
     await db.$transaction(
       upcoming.map((t) => {
         const month = t.recurrenceMonth!;
         const date = occurrenceDate(newStartISO, month);
+        // Se parte já foi paga (pagamento parcial), o lançamento fica só com o que falta.
+        const partsPaid = t.parts.reduce((s, p) => s + p.amountCents, 0);
+        const left = Math.max(0, amountAt(updated, monthIndex(startMonth, month)) - partsPaid);
         return db.transaction.update({
           where: { id: t.id },
           data: {
             ...common_,
-            amountCents: amountAt(updated, monthIndex(startMonth, month)),
+            amountCents: left,
             date: dateFromISO(date),
             invoiceMonth: card ? invoiceMonthFor(date, card.closingDay, card.dueDay) : null,
-            paid: card ? true : false,
+            paid: card || left === 0 ? true : false,
           },
         });
       }),

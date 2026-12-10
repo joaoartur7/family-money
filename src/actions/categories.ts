@@ -42,7 +42,7 @@ export async function saveCategoryAction(_prev: ActionResult, formData: FormData
     await db.category.create({ data: { ...d, spaceId: ctx.spaceId } });
   }
   revalidatePath("/", "layout");
-  return ok("Categoria salva.");
+  return ok(id ? "Categoria atualizada." : "Categoria criada.");
 }
 
 export async function deleteCategoryAction(id: string): Promise<ActionResult> {

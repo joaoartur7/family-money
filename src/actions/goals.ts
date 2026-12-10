@@ -74,7 +74,7 @@ export async function saveGoalAction(_prev: ActionResult, formData: FormData): P
     });
   }
   revalidatePath("/", "layout");
-  return ok("Meta salva.");
+  return ok(id ? "Meta atualizada." : "Meta criada.");
 }
 
 export async function deleteGoalAction(id: string): Promise<ActionResult> {

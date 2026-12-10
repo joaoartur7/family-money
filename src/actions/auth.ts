@@ -9,6 +9,7 @@ import { createPersonalSpace, findFamilyByInvite } from "@/lib/spaces";
 import { fail, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { PALETTE } from "@/lib/defaults";
 import { getFamilyAccess } from "@/lib/billing/service";
+import { setFlash } from "@/lib/flash";
 
 const RegisterSchema = z.object({
   name: z.string().trim().min(2, { error: "Informe seu nome." }).max(60, { error: "Nome muito longo." }),
@@ -70,6 +71,7 @@ export async function registerAction(_prev: ActionResult, formData: FormData): P
 
   await createSession(user.id);
   await setActiveSpaceCookie(activeSpaceId);
+  await setFlash(family ? `Conta criada! Você já está na família "${family.name}".` : "Conta criada! Boas-vindas ao Prospéra System.");
   redirect("/dashboard");
 }
 

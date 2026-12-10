@@ -46,7 +46,10 @@ export type FixedItem = {
   source: { kind: "acc" | "card"; name: string } | null;
   /** Lançamento do mês (para marcar como pago). */
   txId: string | null;
+  /** Valor do mês (o total, mesmo que parte já tenha sido paga). */
   amountCents: number;
+  /** Quanto já foi pago em partes (pagamento parcial), quando ainda falta o resto. */
+  partialPaidCents: number;
   date: string;
   status: FixedStatus;
   canEdit: boolean;
@@ -82,7 +85,10 @@ export async function getFixedExpenses(
       category: { select: { name: true, icon: true, color: true } },
       account: { select: { name: true } },
       card: { select: { name: true } },
-      transactions: { where: { recurrenceMonth: month }, select: { id: true, paid: true, amountCents: true, date: true } },
+      transactions: {
+        where: { recurrenceMonth: month },
+        select: { id: true, paid: true, amountCents: true, date: true, parts: { select: { amountCents: true, paid: true } } },
+      },
     },
     orderBy: { createdAt: "asc" },
   });
@@ -97,6 +103,18 @@ export async function getFixedExpenses(
       })
     : [];
   const paidById = new Map(paid.map((p) => [p.recurrenceId, p]));
+  // Partes pagas de parcelas do financiamento (pagamento parcial) também contam no "já pagou".
+  const partRows = financingIds.length
+    ? await db.transaction.findMany({
+        where: { spaceId: ctx.spaceId, paid: true, partOf: { recurrenceId: { in: financingIds } } },
+        select: { amountCents: true, partOf: { select: { recurrenceId: true } } },
+      })
+    : [];
+  const partsById = new Map<string, number>();
+  for (const p of partRows) {
+    const rid = p.partOf?.recurrenceId;
+    if (rid) partsById.set(rid, (partsById.get(rid) ?? 0) + p.amountCents);
+  }
 
   const items: FixedItem[] = [];
   for (const r of recs) {
@@ -110,6 +128,9 @@ export async function getFixedExpenses(
     if (r.kind === "FINANCING" && number > total) continue;
 
     const tx = r.transactions[0] ?? null;
+    // Pagamento parcial: o lançamento ficou com o que falta; as partes pagas somam ao total.
+    const partsCents = tx ? tx.parts.reduce((s, p) => s + p.amountCents, 0) : 0;
+    const partialPaidCents = tx ? tx.parts.reduce((s, p) => s + (p.paid ? p.amountCents : 0), 0) : 0;
     const date = tx ? toISODate(tx.date) : occurrenceDate(startISO, month);
     const status: FixedStatus = tx
       ? r.cardId
@@ -136,7 +157,7 @@ export async function getFixedExpenses(
         number,
         total,
         paidCount,
-        paidCents: (r.paidBeforeCents ?? 0) + (agg?._sum.amountCents ?? 0),
+        paidCents: (r.paidBeforeCents ?? 0) + (agg?._sum.amountCents ?? 0) + (partsById.get(r.id) ?? 0),
         remainingCount: total - paidCount,
         remainingCents: remainingFrom(rule, paidCount + 1),
         totalValueCents: r.totalValueCents,
@@ -151,7 +172,8 @@ export async function getFixedExpenses(
       category: r.category,
       source: r.card ? { kind: "card", name: r.card.name } : r.account ? { kind: "acc", name: r.account.name } : null,
       txId: tx?.id ?? null,
-      amountCents: tx?.amountCents ?? amountAt(r, index),
+      amountCents: tx ? tx.amountCents + partsCents : amountAt(r, index),
+      partialPaidCents,
       date,
       status,
       canEdit: canModify(ctx, r.createdById) && !locked,
@@ -184,7 +206,10 @@ export async function getFixedExpenses(
 
   const counted = items.filter((i) => i.status !== "none");
   const totalCents = counted.reduce((s, i) => s + i.amountCents, 0);
-  const paidCents = counted.filter((i) => i.status === "paid" || i.status === "card").reduce((s, i) => s + i.amountCents, 0);
+  const paidCents = counted.reduce(
+    (s, i) => s + (i.status === "paid" || i.status === "card" ? i.amountCents : i.partialPaidCents),
+    0,
+  );
   return {
     items,
     summary: {

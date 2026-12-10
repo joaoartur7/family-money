@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ArrowLeftRight, CheckCircle2, CircleDashed, CreditCard, Loader2, Pencil, Repeat, Trash2, XCircle } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, CircleDashed, CreditCard, HandCoins, Loader2, Pencil, Repeat, Trash2, XCircle } from "lucide-react";
 import { cancelRecurrenceAction, deleteTransactionAction, togglePaidAction } from "@/actions/transactions";
 import { CategoryIcon } from "@/components/category-icon";
 import { Modal } from "@/components/ui/modal";
@@ -10,6 +10,7 @@ import { FormError } from "@/components/ui/field";
 import { Avatar, Badge } from "@/components/ui/misc";
 import { RowMenu } from "@/components/ui/row-menu";
 import { TransactionForm } from "@/components/transactions/transaction-form";
+import { PayPartForm } from "@/components/transactions/pay-part-form";
 import { formatBRL } from "@/lib/money";
 import { formatLongDay, todayISO } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,7 @@ function dayLabel(iso: string) {
   const yesterday = d.toISOString().slice(0, 10);
   if (iso === today) return "Hoje";
   if (iso === yesterday) return "Ontem";
-  const label = formatLongDay(iso);
+  const label = formatLongDay(iso) + (iso.slice(0, 4) === today.slice(0, 4) ? "" : ` de ${iso.slice(0, 4)}`);
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -56,6 +57,7 @@ export function TransactionList({
   const [pending, startTransition] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [canceling, setCanceling] = useState<TxItem | null>(null);
+  const [payingPart, setPayingPart] = useState<TxItem | null>(null);
 
   function confirmCancel() {
     const id = canceling?.recurrence?.id;
@@ -87,6 +89,7 @@ export function TransactionList({
   }
 
   const groups = groupDates ? groupByDate(items) : [{ date: "", items }];
+  const today = todayISO();
 
   return (
     <>
@@ -126,12 +129,18 @@ export function TransactionList({
                             {item.recurrence.kind === "SUBSCRIPTION" ? "Assinatura" : "Fixo"}
                           </Badge>
                         ) : null}
+                        {item.isPart ? <Badge>Parcial</Badge> : null}
                         {item.installmentTotal ? (
                           <Badge className="tabular">
                             {item.installmentNumber}/{item.installmentTotal}
                           </Badge>
                         ) : null}
-                        {!item.paid ? (
+                        {!item.paid && !isTransfer && item.date < today ? (
+                          <Badge tone="danger">
+                            <CircleDashed />
+                            {isIncome ? "Atrasada" : "Vencida"}
+                          </Badge>
+                        ) : !item.paid ? (
                           <Badge tone="warning">
                             <CircleDashed />
                             {isTransfer ? "Agendada" : isIncome ? "A receber" : "A pagar"}
@@ -166,17 +175,27 @@ export function TransactionList({
                       </div>
                     </div>
                     {showMember && item.member ? (
-                      <Avatar name={item.member.name} color={item.member.color} size="sm" className="hidden ring-0 sm:inline-flex" />
+                      // No celular o avatar some para sobrar espaço para a descrição.
+                      <span className="hidden shrink-0 sm:inline-flex">
+                        <Avatar name={item.member.name} color={item.member.color} size="sm" className="ring-0" />
+                      </span>
                     ) : null}
-                    <div
-                      className={cn(
-                        "tabular shrink-0 text-right text-[14px] font-semibold",
-                        isTransfer ? "text-muted" : isIncome ? "text-income" : "text-fg",
-                        !item.paid && "opacity-70",
-                      )}
-                    >
-                      {isTransfer ? "" : isIncome ? "+ " : "− "}
-                      {formatBRL(item.amountCents)}
+                    <div className="shrink-0 text-right">
+                      <div
+                        className={cn(
+                          "tabular text-[14px] font-semibold",
+                          isTransfer ? "text-muted" : isIncome ? "text-income" : "text-fg",
+                          !item.paid && "opacity-70",
+                        )}
+                      >
+                        {isTransfer ? "" : isIncome ? "+ " : "− "}
+                        {formatBRL(item.amountCents)}
+                      </div>
+                      {item.partsPaidCents > 0 ? (
+                        <div className="tabular text-[11px] text-muted">
+                          {formatBRL(item.partsPaidCents)} já {isIncome ? "recebido" : "pago"}
+                        </div>
+                      ) : null}
                     </div>
                     <div className="-mr-2 shrink-0">
                       {busyId === item.id ? (
@@ -197,6 +216,12 @@ export function TransactionList({
                               icon: item.paid ? <CircleDashed /> : <CheckCircle2 />,
                               onSelect: () => togglePaid(item),
                               hidden: isTransfer || item.source?.kind === "card" || item.locked,
+                            },
+                            {
+                              label: isIncome ? "Receber uma parte" : "Pagar uma parte",
+                              icon: <HandCoins />,
+                              onSelect: () => setPayingPart(item),
+                              hidden: isTransfer || item.paid || item.source?.kind === "card" || item.locked || item.amountCents < 2,
                             },
                             {
                               label:
@@ -252,6 +277,24 @@ export function TransactionList({
         ) : null}
       </Modal>
 
+      <Modal
+        open={!!payingPart}
+        onClose={() => setPayingPart(null)}
+        title={payingPart?.type === "INCOME" ? "Receber uma parte" : "Pagar uma parte"}
+        size="sm"
+      >
+        {payingPart ? (
+          <PayPartForm
+            key={payingPart.id}
+            id={payingPart.id}
+            income={payingPart.type === "INCOME"}
+            description={payingPart.description}
+            remainingCents={payingPart.amountCents}
+            onDone={() => setPayingPart(null)}
+          />
+        ) : null}
+      </Modal>
+
       <Modal open={!!deleting} onClose={() => setDeleting(null)} title="Excluir lançamento" size="sm">
         {deleting ? (
           <div className="space-y-4">
@@ -265,7 +308,9 @@ export function TransactionList({
                   <strong className="text-fg">{deleting.item.description}</strong> ({formatBRL(deleting.item.amountCents)}) será excluído.
                 </>
               )}{" "}
-              Essa ação não pode ser desfeita.
+              {deleting.item.isPart && deleting.item.partOfPending
+                ? `O valor volta para o lançamento original, que fica ${deleting.item.type === "INCOME" ? "a receber" : "a pagar"}.`
+                : "Essa ação não pode ser desfeita."}
               {deleting.item.recurrence?.active
                 ? deleting.item.recurrence.kind === "SUBSCRIPTION"
                   ? " As próximas cobranças da assinatura continuam; para pará-las, use “Cancelar assinatura”."

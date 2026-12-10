@@ -13,9 +13,7 @@ import {
 import type { MemberView } from "@/lib/member-view";
 import { freeHistoryStart } from "@/lib/limits";
 import {
-  addDaysISO,
   addMonths,
-  addMonthsToISODate,
   capitalize,
   currentMonth,
   dayRange,
@@ -23,27 +21,30 @@ import {
   diffInDays,
   formatDate,
   formatLongDay,
-  isValidISODate,
+  isRangeDate,
   isValidMonth,
   lastDayOfMonth,
   monthAbbr,
   monthLabel,
   monthOf,
   monthShortLabel,
+  resolveDateRange,
   monthsBetween,
   toISODate,
-  todayISO,
 } from "@/lib/dates";
 
-/** Períodos dos relatórios. O primeiro é o único liberado no plano Grátis. */
+/** Períodos dos relatórios, na ordem da tela. */
 export const REPORT_PERIODS = [
+  { value: "mes", label: "1 mês" },
   { value: String(FREE_LIMITS.reportMonths), label: `${FREE_LIMITS.reportMonths} meses` },
   { value: "6", label: "6 meses" },
   { value: "12", label: "12 meses" },
   { value: "ano", label: "Este ano" },
-  { value: "mes", label: "Um mês" },
   { value: "personalizado", label: "Personalizado" },
 ] as const;
+
+/** O único período liberado no plano Grátis (os últimos meses). */
+export const FREE_REPORT_PERIOD = String(FREE_LIMITS.reportMonths);
 
 /** Período do relatório: de `from` até `to`, datas "YYYY-MM-DD" (inclusive). */
 export type ReportPeriod = { key: string; from: string; to: string };
@@ -55,12 +56,7 @@ export type ReportPeriodParams = { periodo?: Param; mes?: Param; de?: Param; ate
 const firstValue = (v: Param) => (Array.isArray(v) ? v[0] : v) ?? undefined;
 
 /** Data aceita em relatórios e exportações ("YYYY-MM-DD", de 1970 a 2100). */
-export function isReportDate(value: unknown): value is string {
-  return isValidISODate(value) && value >= "1970-01-01" && value <= "2100-12-31";
-}
-
-/** Maior período personalizado aceito, em anos. */
-const MAX_CUSTOM_YEARS = 10;
+export const isReportDate = isRangeDate;
 
 function wholeMonths(key: string, fromMonth: string, toMonth: string): ReportPeriod {
   return { key, from: `${fromMonth}-01`, to: lastDayOfMonth(toMonth) };
@@ -73,7 +69,7 @@ function wholeMonths(key: string, fromMonth: string, toMonth: string): ReportPer
  */
 export function resolveReportPeriod(params: ReportPeriodParams, limited: boolean): ReportPeriod {
   const month = currentMonth();
-  if (limited) return wholeMonths(String(FREE_LIMITS.reportMonths), freeHistoryStart(month), month);
+  if (limited) return wholeMonths(FREE_REPORT_PERIOD, freeHistoryStart(month), month);
   const v = firstValue(params.periodo);
   if (v === "ano") return wholeMonths("ano", `${month.slice(0, 4)}-01`, month);
   if (v === "mes") {
@@ -82,14 +78,7 @@ export function resolveReportPeriod(params: ReportPeriodParams, limited: boolean
     return wholeMonths("mes", chosen, chosen);
   }
   if (v === "personalizado") {
-    const de = firstValue(params.de);
-    const ate = firstValue(params.ate);
-    let to = isReportDate(ate) ? ate : todayISO();
-    let from = isReportDate(de) ? de : `${to.slice(0, 7)}-01`;
-    if (from > to) [from, to] = [to, from];
-    const earliest = addDaysISO(addMonthsToISODate(to, -12 * MAX_CUSTOM_YEARS), 1);
-    if (from < earliest) from = earliest;
-    return { key: "personalizado", from, to };
+    return { key: "personalizado", ...resolveDateRange(firstValue(params.de), firstValue(params.ate)) };
   }
   const n = v === "3" ? 3 : v === "12" ? 12 : 6;
   return wholeMonths(String(n), addMonths(month, -(n - 1)), month);

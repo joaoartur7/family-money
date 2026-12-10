@@ -9,6 +9,7 @@ import { Field, FormError, Select } from "@/components/ui/field";
 import { MoneyInput } from "@/components/ui/money-input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { Modal } from "@/components/ui/modal";
 import { RowMenu } from "@/components/ui/row-menu";
 import { monthLabel } from "@/lib/dates";
@@ -122,7 +123,11 @@ export function CopyBudgetsButton({ month }: { month: string }) {
         onClick={() =>
           startTransition(async () => {
             const res = await copyPreviousBudgetsAction(month);
-            setMessage(res ? { ok: res.ok, text: (res.ok ? res.message : res.error) ?? "" } : null);
+            if (res?.ok) {
+              if (res.message) toast(res.message);
+              return;
+            }
+            setMessage(res ? { ok: false, text: res.error ?? "" } : null);
             setTimeout(() => setMessage(null), 3500);
           })
         }

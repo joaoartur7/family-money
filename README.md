@@ -19,14 +19,14 @@
 | Módulo | O que faz |
 | --- | --- |
 | **Dashboard** | Saldo em contas, receitas e despesas do mês (com variação contra o mês anterior), patrimônio líquido, fluxo de caixa de 6 meses, gastos por categoria, últimas movimentações, próximos vencimentos, orçamento e metas. |
-| **Despesas** | Registro e categorização de gastos, pagos com conta ou cartão, com status pago/a pagar, filtros (categoria, conta/cartão, status, busca) e resumo por categoria. **Gastos fixos** (Premium): contas do mês (água, luz, internet, aluguel) que aparecem todo mês como "a pagar" até serem marcadas como pagas, e financiamentos (casa, carro) com valor total, entrada, parcelas fixas, SAC ou reajustadas, parcelas já pagas e quanto falta. |
-| **Receitas** | Salários, rendimentos, freelas e outras entradas, com recebido/a receber. **Receitas fixas** (Premium; salário, aluguel recebido, pensão) aparecem todo mês como "a receber" até serem marcadas como recebidas. |
+| **Despesas** | Registro e categorização de gastos, pagos com conta ou cartão, com status pago/a pagar, filtros (categoria, conta/cartão, status, busca) e resumo por categoria. Visão do **mês**, do **total** (tudo até o fim do mês atual) ou de um período **personalizado** (de/até). Aba **Falta pagar**, com o que ainda está pendente (vencidas primeiro). **Pagar uma parte**: registra só parte do valor como paga e o resto continua a pagar. **Gastos fixos** (Premium): contas do mês (água, luz, internet, aluguel) que aparecem todo mês como "a pagar" até serem marcadas como pagas, e financiamentos (casa, carro) com valor total, entrada, parcelas fixas, SAC ou reajustadas, parcelas já pagas e quanto falta. |
+| **Receitas** | Salários, rendimentos, freelas e outras entradas, com recebido/a receber. As mesmas visões de Despesas (mês, total ou personalizado), a aba **Falta receber** e **Receber uma parte**. **Receitas fixas** (Premium; salário, aluguel recebido, pensão) aparecem todo mês como "a receber" até serem marcadas como recebidas. |
 | **Planejamento** | Orçamento mensal com limite por categoria, alertas de atenção (≥ 80%) e estouro, "copiar mês anterior" e lista de gastos sem limite. |
 | **Contas** | Conta corrente, poupança, investimentos, carteira e outras; saldo calculado a partir dos lançamentos, transferências entre contas e arquivamento. |
 | **Cartões** | Limite, limite disponível, dia de fechamento e de vencimento, faturas mês a mês (aberta, fechada, vencida, paga), compras parceladas em até 48x, assinaturas (streaming, academia...) que entram na fatura todo mês até serem canceladas, e pagamento de fatura. |
 | **Metas** | Reserva de emergência, viagens, compras e outras; aportes e resgates, prazo, quanto guardar por mês e histórico. |
 | **Família** | Espaço compartilhado com um **host** e **membros**, convite por código ou link, troca de host, remoção de membros e gastos por pessoa. |
-| **Relatórios** | Receitas x despesas, evolução do patrimônio, despesas por categoria, receitas por origem, gastos por membro, histórico em tabela, maiores despesas, relatório em PDF para baixar e exportação em CSV. Período de 3, 6 ou 12 meses, o ano atual, **um mês** específico ou **personalizado** (qualquer data inicial e final); em períodos de até 45 dias, os gráficos e o histórico vão dia a dia. |
+| **Relatórios** | Receitas x despesas, evolução do patrimônio, despesas por categoria, receitas por origem, gastos por membro, histórico em tabela, maiores despesas, relatório em PDF para baixar e exportação em CSV. Período de **1 mês** (qualquer mês), 3, 6 ou 12 meses, o ano atual ou **personalizado** (qualquer data inicial e final); em períodos de até 45 dias, os gráficos e o histórico vão dia a dia. |
 | **Visual** | Interface moderna e minimalista, tema claro/escuro/sistema e layout responsivo (celular, tablet e desktop). |
 | **App** | Botão **Instalar o app**: no celular (Android e iPhone) instala pelo navegador; no computador baixa o instalador para Windows (.exe), Mac (.dmg) ou Linux (.deb e AppImage). Janela própria, ícone e aviso quando não há internet. |
 
@@ -54,6 +54,10 @@ Cada pessoa tem um **espaço Pessoal**, privado, criado no cadastro. Ela também
 | Sair da família | depois de transferir o host | ✅ |
 
 Para convidar alguém, o host compartilha o código (ex.: `SOUZ-AFAM`) ou o link `/convite/CÓDIGO`. Quem não tem conta pode se cadastrar já com o código e cai direto no espaço da família. Em lançamentos da família é possível indicar **de quem** é o gasto ou a receita, e isso alimenta os relatórios por membro.
+
+**Avisos.** Ao criar ou editar uma conta, cartão, despesa, receita, meta, categoria ou limite, e ao criar a conta no cadastro, aparece um aviso rápido ("Despesa criada.") que some sozinho.
+
+**Pagamento parcial.** Em um lançamento a pagar (ou a receber), **Pagar uma parte** divide o valor: a parte paga vira um lançamento pago, com o selo **Parcial**, e o original fica só com o que falta, mostrando quanto já foi pago. O total do mês não muda. Excluir a parte devolve o valor ao original. Nos gastos fixos, o valor do mês continua cheio, com "já pago" e "falta".
 
 **Filtro por membro.** Na família, o seletor **Ver** no topo de Despesas, Receitas, Contas, Cartões, Metas e Relatórios alterna entre **Família toda** e um membro. O host escolhe qualquer membro; os outros só veem **Família toda** ou **Só eu**. O que conta para cada membro:
 
