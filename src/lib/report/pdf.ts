@@ -461,11 +461,11 @@ function drawHistory(w: Writer, report: ReportData) {
   const { doc } = w;
   // No relatório de um membro, a última coluna é o saldo das contas de que ele
   // é titular (sem contas, fica "—").
-  const balances = !report.member || report.member.hasAccounts;
+  const balances = !!report.account || !report.member || report.member.hasAccounts;
   const daily = report.granularity === "day";
   // Dia a dia, só os dias com lançamentos.
   const rows = daily ? report.series.filter((s) => s.income || s.expense) : report.series;
-  const what = report.member ? "saldo das contas do membro" : "patrimônio";
+  const what = report.account ? "saldo da conta" : report.member ? "saldo das contas do membro" : "patrimônio";
   w.section(
     daily ? "Histórico diário" : "Histórico mensal",
     daily ? `Os dias com lançamentos; ${what} no fim de cada dia` : `Valores dos gráficos, mês a mês; ${what} no fim de cada mês`,
@@ -476,7 +476,11 @@ function drawHistory(w: Writer, report: ReportData) {
     { label: "Receitas", width: 90, align: "right" },
     { label: "Despesas", width: 90, align: "right" },
     { label: "Resultado", width: 90, align: "right" },
-    { label: report.member ? "Saldo das contas" : "Patrimônio", width: CONTENT_W - 155 - 270, align: "right" },
+    {
+      label: report.account ? "Saldo da conta" : report.member ? "Saldo das contas" : "Patrimônio",
+      width: CONTENT_W - 155 - 270,
+      align: "right",
+    },
   ];
   const rowH = 20;
   const netWorth = new Map(balances ? report.netWorth.map((n) => [n.key, n.value]) : []);

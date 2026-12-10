@@ -4,7 +4,15 @@ import { ArrowDownCircle, ArrowUpCircle, ChevronRight, CircleDashed, Download, F
 import { getContext } from "@/lib/auth";
 import { FREE_LIMITS } from "@/lib/billing/plans";
 import { getPlanLimits } from "@/lib/limits";
-import { getReportData, loadReportPeriod, periodLabel as formatPeriod, periodQuery, periodTransactionsQuery } from "@/lib/report/data";
+import {
+  accountLabel,
+  getReportData,
+  loadReportPeriod,
+  periodLabel as formatPeriod,
+  periodQuery,
+  periodTransactionsQuery,
+  resolveAccountFilter,
+} from "@/lib/report/data";
 import { formatDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { cn, percent } from "@/lib/utils";
@@ -18,6 +26,7 @@ import { UpgradeNotice } from "@/components/billing/plan-limits";
 import { memberQuery, resolveMemberView } from "@/lib/member-view";
 import { MemberViewSelect } from "@/components/family/member-view-select";
 import { ReportPeriodBar } from "@/components/reports/period-bar";
+import { AccountFilterSelect } from "@/components/reports/account-filter-select";
 
 export const metadata: Metadata = { title: "Relatórios" };
 
@@ -27,13 +36,18 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
   const limits = await getPlanLimits();
   const period = await loadReportPeriod(ctx.spaceId, sp, limits.limited);
   const view = resolveMemberView(ctx, sp.membro);
-  const mq = memberQuery(view);
+  const accountFilter = await resolveAccountFilter(ctx.spaceId, sp.conta);
+  const account = accountFilter.account;
+  // Membro e conta escolhidos seguem nos links, no PDF e no CSV.
+  const mq = memberQuery(view) + (account ? `&conta=${encodeURIComponent(account.id)}` : "");
   const { granularity, series, netWorth, expenseCats, incomeCats, members, topExpenses, totals, member, pending } = await getReportData(
     ctx,
     period,
     view,
+    account,
   );
-  const pendingQuery = `${periodTransactionsQuery(period)}&aba=pendentes${mq}`;
+  const pendingQuery =
+    `${periodTransactionsQuery(period)}&aba=pendentes${memberQuery(view)}` + (account ? `&origem=acc:${encodeURIComponent(account.id)}` : "");
   const daily = granularity === "day";
   // Dia a dia, o histórico mostra só os dias com lançamentos.
   const historyRows = (daily ? series.filter((s) => s.income || s.expense) : series).toReversed();
@@ -45,10 +59,17 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
     <>
       <PageHeader
         title="Relatórios"
-        description={view.member ? `${periodLabel} · ${view.member.id === ctx.user.id ? "Só você" : view.member.name}` : periodLabel}
+        description={[
+          periodLabel,
+          view.member ? (view.member.id === ctx.user.id ? "Só você" : view.member.name) : null,
+          account ? `${accountLabel(account.name)} (sem as compras no cartão)` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         actions={
           <>
             {view.options ? <MemberViewSelect options={view.options} value={view.memberId} /> : null}
+            {accountFilter.options ? <AccountFilterSelect options={accountFilter.options} value={account?.id ?? null} /> : null}
             {limits.limited ? (
               <>
                 <Link href="/plano" className={buttonClass("outline")} title="Disponível no Premium">
@@ -76,7 +97,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
         }
       />
 
-      <ReportPeriodBar period={period} limited={limits.limited} memberId={view.memberId} />
+      <ReportPeriodBar period={period} limited={limits.limited} memberId={view.memberId} accountId={account?.id ?? null} />
 
       {limits.limited ? (
         <UpgradeNotice className="mb-6">
@@ -160,20 +181,22 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
         </Card>
         <Card>
           <CardHeader
-            title={member ? "Saldo das contas" : "Evolução do patrimônio"}
+            title={account ? "Saldo da conta" : member ? "Saldo das contas" : "Evolução do patrimônio"}
             description={
-              member
-                ? `Contas de que ${memberFirst === "você" ? "você é" : `${memberFirst} é`} titular, no fim de cada ${daily ? "dia" : "mês"}`
-                : `Saldos iniciais + receitas − despesas acumuladas, no fim de cada ${daily ? "dia" : "mês"}`
+              account
+                ? `${account.name}, no fim de cada ${daily ? "dia" : "mês"} (com transferências e pagamentos de fatura)`
+                : member
+                  ? `Contas de que ${memberFirst === "você" ? "você é" : `${memberFirst} é`} titular, no fim de cada ${daily ? "dia" : "mês"}`
+                  : `Saldos iniciais + receitas − despesas acumuladas, no fim de cada ${daily ? "dia" : "mês"}`
             }
             action={
-              netWorth.length && (!member || member.hasAccounts) ? (
+              netWorth.length && (account || !member || member.hasAccounts) ? (
                 <span className="tabular text-[15px] font-semibold">{formatBRL(netWorth[netWorth.length - 1].value)}</span>
               ) : null
             }
           />
           <div className="p-5 pt-4">
-            {member && !member.hasAccounts ? (
+            {!account && member && !member.hasAccounts ? (
               <p className="py-8 text-center text-sm text-muted">
                 {memberFirst === "você" ? "Você não é" : `${memberFirst} não é`} titular de nenhuma conta. Para mudar, edite a conta em Contas e
                 escolha o titular.

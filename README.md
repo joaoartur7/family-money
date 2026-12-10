@@ -24,9 +24,10 @@
 | **Planejamento** | Orçamento mensal com limite por categoria, alertas de atenção (≥ 80%) e estouro, "copiar mês anterior" e lista de gastos sem limite. |
 | **Contas** | Conta corrente, poupança, investimentos, carteira e outras; saldo calculado a partir dos lançamentos, transferências entre contas e arquivamento. |
 | **Cartões** | Limite, limite disponível, dia de fechamento e de vencimento, faturas mês a mês (aberta, fechada, vencida, paga), compras parceladas em até 48x, assinaturas (streaming, academia...) que entram na fatura todo mês até serem canceladas, e pagamento de fatura. |
+| **Patrimônio** | Tudo o que é seu em um lugar: as **contas** entram sozinhas, com o saldo de hoje; os **financiamentos** entram sozinhos quando a última parcela é paga (com o valor do bem informado no cadastro); e dá para adicionar **itens de valor** (imóveis, veículos, joias, eletrônicos, arte, investimentos fora do app e outros). Mostra também os financiamentos ainda em andamento e quanto falta. |
 | **Metas** | Reserva de emergência, viagens, compras e outras; aportes e resgates, prazo, quanto guardar por mês e histórico. |
 | **Família** | Espaço compartilhado com um **host** e **membros**, convite por código ou link, troca de host, remoção de membros e gastos por pessoa. |
-| **Relatórios** | Receitas x despesas, evolução do patrimônio, despesas por categoria, receitas por origem, gastos por membro, histórico em tabela, maiores despesas, relatório em PDF para baixar e exportação em CSV. Período de **1 mês** (qualquer mês), 3, 6 ou 12 meses, o ano atual, o **total** (a conta inteira, do primeiro lançamento até o mês atual; no quadro A pagar / A receber entra também o que vence depois) ou **personalizado** (qualquer data inicial e final); em períodos de até 45 dias, os gráficos e o histórico vão dia a dia. Os totais, gráficos e tabelas contam **só o que já foi recebido ou pago** (num pagamento parcial, só a parte paga); o que falta aparece à parte, no quadro **A receber / A pagar**, com link para a lista. |
+| **Relatórios** | Receitas x despesas, evolução do patrimônio, despesas por categoria, receitas por origem, gastos por membro, histórico em tabela, maiores despesas, relatório em PDF para baixar e exportação em CSV. **Filtro por conta:** escolhendo uma conta, os números contam só o que entrou e saiu dela (sem as compras no cartão) e o gráfico mostra o saldo dela; o PDF e o CSV seguem o filtro. Período de **1 mês** (qualquer mês), 3, 6 ou 12 meses, o ano atual, o **total** (a conta inteira, do primeiro lançamento até o mês atual; no quadro A pagar / A receber entra também o que vence depois) ou **personalizado** (qualquer data inicial e final); em períodos de até 45 dias, os gráficos e o histórico vão dia a dia. Os totais, gráficos e tabelas contam **só o que já foi recebido ou pago** (num pagamento parcial, só a parte paga); o que falta aparece à parte, no quadro **A receber / A pagar**, com link para a lista. |
 | **Visual** | Interface moderna e minimalista, tema claro/escuro/sistema e layout responsivo (celular, tablet e desktop). |
 | **App** | Botão **Instalar o app**: no celular (Android e iPhone) instala pelo navegador; no computador baixa o instalador para Windows (.exe), Mac (.dmg) ou Linux (.deb e AppImage). Janela própria, ícone e aviso quando não há internet. |
 
@@ -59,12 +60,13 @@ Para convidar alguém, o host compartilha o código (ex.: `SOUZ-AFAM`) ou o link
 
 **Pagamento parcial.** Em um lançamento a pagar (ou a receber), **Pagar uma parte** divide o valor: a parte paga vira um lançamento pago, com o selo **Parcial**, e o original fica só com o que falta, mostrando quanto já foi pago. O total do mês não muda. Excluir a parte devolve o valor ao original. Nos gastos fixos, o valor do mês continua cheio, com "já pago" e "falta".
 
-**Filtro por membro.** Na família, o seletor **Ver** no topo de Despesas, Receitas, Contas, Cartões, Metas e Relatórios alterna entre **Família toda** e um membro. O host escolhe qualquer membro; os outros só veem **Família toda** ou **Só eu**. O que conta para cada membro:
+**Filtro por membro.** Na família, o seletor **Ver** no topo de Despesas, Receitas, Contas, Cartões, Patrimônio, Metas e Relatórios alterna entre **Família toda** e um membro. O host escolhe qualquer membro; os outros só veem **Família toda** ou **Só eu**. O que conta para cada membro:
 
 - **Despesas e receitas:** o responsável do lançamento.
 - **Contas:** o **Titular** da conta (campo no cadastro da conta). Contas sem titular são **da família** e só aparecem em Família toda.
 - **Cartões:** o titular do cartão.
 - **Metas:** o **Responsável** da meta. Metas sem responsável são da família.
+- **Patrimônio:** as contas de que ele é titular e os bens de que ele é **Dono**. Bens sem dono são da família.
 - **Relatórios:** os números do membro; no lugar do patrimônio, o saldo das contas de que ele é titular. O PDF e o CSV baixados seguem o mesmo filtro.
 
 <p align="center">
@@ -194,6 +196,7 @@ Código de convite da família: `SOUZ-AFAM`. Rodar o seed de novo recria apenas 
 - **Valores** são guardados em centavos (inteiros) e exibidos em reais (`R$ 1.234,56`). Os campos aceitam `1.234,56`, `1234,56` ou `1234.56`.
 - **Saldo da conta** = saldo inicial + receitas recebidas − despesas pagas ± transferências − pagamentos de fatura. Lançamentos "a pagar" e "a receber" não alteram o saldo até serem marcados como pagos.
 - **Patrimônio líquido** = saldo de todas as contas (inclusive investimentos) − limite usado nos cartões.
+- **Patrimônio** (página) = saldo das contas ativas (e das arquivadas que ainda têm saldo) + valor dos bens e itens de valor. Dívidas não são descontadas. Um financiamento vira bem quando as parcelas pagas (as do cadastro + as marcadas como pagas no app) chegam ao total; o valor é o do bem informado no financiamento (sem ele, o total pago) e pode ser editado. **Remover do patrimônio** (bem vendido, doado ou perdido) apaga o item; se ele veio de um financiamento, fica só marcado como removido para não voltar sozinho.
 - **Faturas** são identificadas pelo mês de vencimento. Compras feitas a partir do dia de fechamento entram na fatura seguinte. Se o vencimento cai antes do fechamento no calendário (ex.: fecha dia 25, vence dia 5), a fatura vence no mês seguinte ao fechamento. Dias inexistentes no mês, como 31 em fevereiro, viram o último dia.
 - **Parcelamentos** dividem o valor em N parcelas inteiras (os centavos que sobram vão para a 1ª), uma por fatura. Cada parcela pode ser editada separadamente, e dá para excluir uma parcela ou a compra inteira.
 - **Limite usado** do cartão = todas as compras ainda não pagas, incluindo as parcelas futuras.

@@ -24,6 +24,7 @@ import {
   User,
   Users,
   X,
+  Gem,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Avatar } from "@/components/ui/misc";
@@ -58,6 +59,7 @@ const NAV = [
   { href: "/planejamento", label: "Planejamento", icon: PiggyBank },
   { href: "/contas", label: "Contas", icon: Landmark },
   { href: "/cartoes", label: "Cartões", icon: CreditCard },
+  { href: "/patrimonio", label: "Patrimônio", icon: Gem },
   { href: "/metas", label: "Metas", icon: Target },
   { href: "/relatorios", label: "Relatórios", icon: ChartColumn },
   { href: "/familia", label: "Família", icon: Users },

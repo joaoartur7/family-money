@@ -192,16 +192,58 @@ function splitPeriod(period: ReportPeriod) {
   };
 }
 
+/** Filtro por conta nos relatórios (?conta=<id>). */
+export const ACCOUNT_PARAM = "conta";
+
+export type AccountFilter = {
+  /** Conta escolhida; null = todas. */
+  account: { id: string; name: string } | null;
+  /** Opções do seletor; null quando o espaço não tem contas. */
+  options: { value: string; label: string }[] | null;
+};
+
+/** "Conta conjunta" fica como está; "Nubank" vira "Conta Nubank". */
+export function accountLabel(name: string) {
+  return /^conta\b/i.test(name.trim()) ? name : `Conta ${name}`;
+}
+
+/** Conta pedida na URL (precisa ser do espaço) e as opções do seletor. */
+export async function resolveAccountFilter(spaceId: string, raw: Param): Promise<AccountFilter> {
+  const accounts = await db.account.findMany({
+    where: { spaceId },
+    select: { id: true, name: true, archived: true },
+    orderBy: [{ archived: "asc" }, { createdAt: "asc" }],
+  });
+  const value = firstValue(raw);
+  const found = (value && accounts.find((a) => a.id === value)) || null;
+  return {
+    account: found ? { id: found.id, name: found.name } : null,
+    options: accounts.length
+      ? [
+          { value: "", label: "Todas as contas" },
+          ...accounts.map((a) => ({ value: a.id, label: a.archived ? `${a.name} (arquivada)` : a.name })),
+        ]
+      : null,
+  };
+}
+
 /**
  * Tudo o que a página de Relatórios e o PDF mostram, para o espaço ativo.
  * Com um membro escolhido (família): só os lançamentos em que ele é o
  * responsável, e o patrimônio vira o saldo das contas de que ele é titular.
+ * Com uma conta escolhida: só as receitas e despesas lançadas nela (compras no
+ * cartão ficam de fora) e o gráfico do patrimônio vira o saldo da conta.
  */
-export async function getReportData(ctx: AppContext, period: ReportPeriod, view?: MemberView) {
+export async function getReportData(
+  ctx: AppContext,
+  period: ReportPeriod,
+  view?: MemberView,
+  account: AccountFilter["account"] = null,
+) {
   const { granularity, days, buckets, label, fullLabel } = splitPeriod(period);
   const range = { start: buckets.start, end: buckets.end };
   const memberId = view?.memberId ?? null;
-  const byMember = memberId ? { memberId } : {};
+  const byMember = { ...(memberId ? { memberId } : {}), ...(account ? { accountId: account.id } : {}) };
   const memberAccounts = memberId
     ? await db.account.findMany({ where: { spaceId: ctx.spaceId, ownerId: memberId }, select: { id: true } })
     : [];
@@ -215,16 +257,20 @@ export async function getReportData(ctx: AppContext, period: ReportPeriod, view?
   const pendingWhere = { spaceId: ctx.spaceId, paid: false, type: { in: ["INCOME" as const, "EXPENSE" as const] }, ...byMember };
   const [flows, balances, expenseCats, incomeCats, memberTotals, topExpenses, pendingRows, overdueRows] = await Promise.all([
     getFlowSeries(ctx.spaceId, buckets, done),
-    memberId
-      ? getAccountsBalanceSeries(
-          ctx.spaceId,
-          memberAccounts.map((a) => a.id),
-          buckets,
-        )
-      : getNetWorthSeries(ctx.spaceId, buckets),
+    account
+      ? getAccountsBalanceSeries(ctx.spaceId, [account.id], buckets)
+      : memberId
+        ? getAccountsBalanceSeries(
+            ctx.spaceId,
+            memberAccounts.map((a) => a.id),
+            buckets,
+          )
+        : getNetWorthSeries(ctx.spaceId, buckets),
     getCategoryBreakdown(ctx.spaceId, range, "EXPENSE", done),
     getCategoryBreakdown(ctx.spaceId, range, "INCOME", done),
-    ctx.isFamily && !memberId ? getMemberBreakdown(ctx.spaceId, range, { paid: true }) : Promise.resolve(null),
+    ctx.isFamily && !memberId
+      ? getMemberBreakdown(ctx.spaceId, range, { paid: true, ...(account ? { accountId: account.id } : {}) })
+      : Promise.resolve(null),
     db.transaction.findMany({
       where: { spaceId: ctx.spaceId, type: "EXPENSE", date: { gte: range.start, lt: range.end }, ...done },
       include: transactionInclude,
@@ -280,6 +326,8 @@ export async function getReportData(ctx: AppContext, period: ReportPeriod, view?
     netWorth,
     /** Visão de um membro: o patrimônio é o saldo das contas dele (false se ele não for titular de nenhuma). */
     member: memberId ? { name: view!.label, hasAccounts: memberAccounts.length > 0 } : null,
+    /** Relatório de uma conta: o gráfico do patrimônio mostra o saldo dela. */
+    account,
     expenseCats,
     incomeCats,
     members,

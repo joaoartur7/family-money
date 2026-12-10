@@ -1,4 +1,4 @@
-import type { AccountType, CategoryKind, GoalType } from "@/generated/prisma/enums";
+import type { AccountType, CategoryKind, GoalType, ValuableKind } from "@/generated/prisma/enums";
 
 /**
  * Paleta categórica (validada para daltonismo em pares adjacentes).
@@ -58,6 +58,38 @@ export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {
   INVESTMENT: "Investimentos",
   WALLET: "Carteira",
   OTHER: "Outra",
+};
+
+/** Tipos de bem no patrimônio, na ordem do formulário. */
+export const VALUABLE_KIND_LABEL: Record<ValuableKind, string> = {
+  PROPERTY: "Imóvel",
+  VEHICLE: "Veículo",
+  JEWELRY: "Joias e relógios",
+  ELECTRONICS: "Eletrônicos",
+  ART: "Arte e coleções",
+  INVESTMENT: "Investimento",
+  OTHER: "Outro",
+};
+
+/** Ícone (chave de CATEGORY_ICONS) e cor de cada tipo de bem. */
+export const VALUABLE_KIND_ICON: Record<ValuableKind, string> = {
+  PROPERTY: "house",
+  VEHICLE: "car",
+  JEWELRY: "gem",
+  ELECTRONICS: "laptop",
+  ART: "palette",
+  INVESTMENT: "trending-up",
+  OTHER: "package",
+};
+
+export const VALUABLE_KIND_COLOR: Record<ValuableKind, string> = {
+  PROPERTY: "#0d9488",
+  VEHICLE: "#2563eb",
+  JEWELRY: "#d97706",
+  ELECTRONICS: "#7c3aed",
+  ART: "#db2777",
+  INVESTMENT: "#16a34a",
+  OTHER: "#64748b",
 };
 
 export const GOAL_TYPE_LABEL: Record<GoalType, string> = {

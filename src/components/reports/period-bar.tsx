@@ -11,9 +11,20 @@ import { MonthSwitcher } from "@/components/ui/month-switcher";
  * atalhos (3, 6, 12 meses, este ano, total) ou um período personalizado (de/até).
  * No plano Grátis, só os últimos 3 meses; os outros levam para /plano.
  */
-export function ReportPeriodBar({ period, limited, memberId }: { period: ReportPeriod; limited: boolean; memberId: string | null }) {
+export function ReportPeriodBar({
+  period,
+  limited,
+  memberId,
+  accountId = null,
+}: {
+  period: ReportPeriod;
+  limited: boolean;
+  memberId: string | null;
+  accountId?: string | null;
+}) {
   const today = todayISO();
-  const mq = memberId ? `&membro=${encodeURIComponent(memberId)}` : "";
+  const mq =
+    (memberId ? `&membro=${encodeURIComponent(memberId)}` : "") + (accountId ? `&conta=${encodeURIComponent(accountId)}` : "");
   // Ao trocar para "1 mês" ou "Personalizado", parte do período que está na tela.
   const until = period.to > today ? today : period.to;
   const hrefFor = (value: string) => {
@@ -60,7 +71,7 @@ export function ReportPeriodBar({ period, limited, memberId }: { period: ReportP
           action="/relatorios"
           from={period.from}
           to={period.to}
-          hidden={{ periodo: "personalizado", membro: memberId ?? undefined }}
+          hidden={{ periodo: "personalizado", membro: memberId ?? undefined, conta: accountId ?? undefined }}
           submitLabel="Ver relatório"
           label="Período personalizado"
         />

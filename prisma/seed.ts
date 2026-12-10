@@ -318,6 +318,16 @@ async function main() {
     [500, dayOf(months[5], 1), ana.id, "Presente"],
   ], julia.id);
 
+  /* ---------------- Patrimônio: bens e itens de valor ---------------- */
+  await db.asset.createMany({
+    data: [
+      { name: "Casa", kind: "PROPERTY" as const, valueCents: 520000_00, acquiredAt: "2019-03-15", ownerId: null, notes: "Escritura no cartório central" },
+      { name: "Carro da família", kind: "VEHICLE" as const, valueCents: 68000_00, acquiredAt: "2022-08-01", ownerId: carlos.id, notes: null },
+      { name: "Anel de noivado", kind: "JEWELRY" as const, valueCents: 9000_00, acquiredAt: "2015-12-24", ownerId: ana.id, notes: null },
+      { name: "Notebook", kind: "ELECTRONICS" as const, valueCents: 4500_00, acquiredAt: null, ownerId: julia.id, notes: null },
+    ].map((a) => ({ ...a, spaceId, acquiredAt: a.acquiredAt ? dateFromISO(a.acquiredAt) : null, createdById: ana.id })),
+  });
+
   /* ---------------- Espaço pessoal da Ana (exemplo de conta individual) ---------------- */
   const anaPersonal = await db.space.findFirstOrThrow({ where: { type: "PERSONAL", memberships: { some: { userId: ana.id } } } });
   const pCats = await db.category.findMany({ where: { spaceId: anaPersonal.id } });

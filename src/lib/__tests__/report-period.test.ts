@@ -110,3 +110,13 @@ describe("período dos relatórios", () => {
     expect(periodTransactionsQuery({ key: "6", from: "2026-07-01", to: "2026-12-31" })).toBe("ver=personalizado&de=2026-07-01&ate=2026-12-31");
   });
 });
+
+describe("nome da conta no relatório", () => {
+  it("não repete 'Conta'", async () => {
+    const { accountLabel } = await import("@/lib/report/data");
+    expect(accountLabel("Conta conjunta")).toBe("Conta conjunta");
+    expect(accountLabel("conta Ana")).toBe("conta Ana");
+    expect(accountLabel("Nubank")).toBe("Conta Nubank");
+    expect(accountLabel("Contabilidade")).toBe("Conta Contabilidade");
+  });
+});

@@ -63,6 +63,7 @@ model User {
   heldCards           CreditCard[]       @relation("CardHolder")
   ownedAccounts       Account[]          @relation("AccountOwner")
   ownedGoals          Goal[]             @relation("GoalOwner")
+  ownedAssets         Asset[]            @relation("AssetOwner")
 }
 
 /// Um "espaço" agrupa todos os dados financeiros. Cada usuário tem um espaço
@@ -83,6 +84,7 @@ model Space {
   budgets         Budget[]
   goals           Goal[]
   invoicePayments InvoicePayment[]
+  assets          Asset[]
   plan            FamilyPlan?
 }
 
@@ -281,6 +283,8 @@ model Recurrence {
   category     Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   member       User?         @relation("RecurrenceMember", fields: [memberId], references: [id], onDelete: SetNull)
   transactions Transaction[]
+  /// Bem que entrou no patrimônio quando o financiamento foi quitado.
+  asset        Asset?
 
   @@index([spaceId, active])
   @@index([cardId])
@@ -394,4 +398,44 @@ model PlanPayment {
   plan FamilyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
 
   @@index([planId])
+}
+
+/// Tipo de um bem no patrimônio.
+enum ValuableKind {
+  PROPERTY // imóvel, terreno
+  VEHICLE // carro, moto
+  JEWELRY // joias e relógios
+  ELECTRONICS // eletrônicos
+  ART // arte e coleções
+  INVESTMENT // investimentos fora das contas
+  OTHER
+}
+
+/// Bem ou item de valor no patrimônio (além do saldo das contas). Também é
+/// criado sozinho quando um financiamento é quitado (`recurrenceId`).
+model Asset {
+  id           String       @id @default(cuid())
+  spaceId      String
+  name         String
+  kind         ValuableKind @default(OTHER)
+  valueCents   Int
+  /// Quando foi comprado (ou quitado, no caso de financiamento).
+  acquiredAt   DateTime?
+  notes        String?
+  /// Dono na família (null = da família, de todos)
+  ownerId      String?
+  /// Financiamento quitado que virou este bem.
+  recurrenceId String?      @unique
+  /// Bem removido do patrimônio (ex.: vendido). Só para os que vieram de
+  /// financiamento, para não serem criados de novo.
+  removedAt    DateTime?
+  createdById  String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  space      Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  owner      User?       @relation("AssetOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  recurrence Recurrence? @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
+
+  @@index([spaceId])
 }

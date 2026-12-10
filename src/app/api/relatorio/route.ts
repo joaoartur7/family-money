@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getContext, getCurrentUser } from "@/lib/auth";
-import { getReportData, loadReportPeriod, periodFileName } from "@/lib/report/data";
+import { ACCOUNT_PARAM, accountLabel, getReportData, loadReportPeriod, periodFileName, resolveAccountFilter } from "@/lib/report/data";
 import { renderReportPdf } from "@/lib/report/pdf";
 import { MEMBER_PARAM, resolveMemberView } from "@/lib/member-view";
 import { fileSlug } from "@/lib/utils";
@@ -9,7 +9,8 @@ import { fileSlug } from "@/lib/utils";
  * Baixa o relatório do período em PDF, o mesmo da página Relatórios:
  * ?periodo=3|6|12|ano|total, ?periodo=mes&mes=YYYY-MM ou
  * ?periodo=personalizado&de=YYYY-MM-DD&ate=YYYY-MM-DD. Na família, ?membro=<id> faz o relatório de um membro
- * (o anfitrião vê qualquer um; os outros, só o próprio). Exportar (PDF ou
+ * (o anfitrião vê qualquer um; os outros, só o próprio). ?conta=<id> faz o
+ * relatório de uma conta. Exportar (PDF ou
  * CSV) é do Premium.
  */
 export async function GET(request: NextRequest) {
@@ -28,11 +29,18 @@ export async function GET(request: NextRequest) {
     false,
   );
   const view = resolveMemberView(ctx, sp.get(MEMBER_PARAM));
+  const { account } = await resolveAccountFilter(ctx.spaceId, sp.get(ACCOUNT_PARAM));
 
-  const report = await getReportData(ctx, period, view);
-  const spaceName = !ctx.isFamily ? "Pessoal" : view.member ? `${ctx.space.name} · ${view.member.name}` : ctx.space.name;
+  const report = await getReportData(ctx, period, view, account);
+  const spaceName = [
+    !ctx.isFamily ? "Pessoal" : ctx.space.name,
+    view.member?.name,
+    account ? accountLabel(account.name) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const pdf = await renderReportPdf(report, { spaceName, period });
-  const who = view.member ? `_${fileSlug(view.member.name.split(" ")[0])}` : "";
+  const who = (view.member ? `_${fileSlug(view.member.name.split(" ")[0])}` : "") + (account ? `_${fileSlug(account.name)}` : "");
 
   return new Response(new Uint8Array(pdf), {
     headers: {

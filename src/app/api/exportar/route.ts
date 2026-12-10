@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { getContext, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { currentMonth, dayRange, isValidMonth, lastDayOfMonth, toISODate } from "@/lib/dates";
-import { isReportDate, periodFileName } from "@/lib/report/data";
+import { ACCOUNT_PARAM, isReportDate, periodFileName, resolveAccountFilter } from "@/lib/report/data";
 import { MEMBER_PARAM, resolveMemberView } from "@/lib/member-view";
 import { fileSlug } from "@/lib/utils";
 
@@ -22,6 +22,7 @@ const TYPE_LABEL = { INCOME: "Receita", EXPENSE: "Despesa", TRANSFER: "Transfer�
  * ?de= e ?ate= aceitam meses (YYYY-MM) ou datas (YYYY-MM-DD), inclusive.
  * Na família, ?membro=<id> exporta só os lançamentos daquele responsável
  * (o anfitrião escolhe qualquer membro; os outros, só a si mesmos).
+ * ?conta=<id> exporta só o que sai ou entra naquela conta.
  */
 export async function GET(request: NextRequest) {
   if (!(await getCurrentUser())) return new Response("Não autorizado", { status: 401 });
@@ -42,12 +43,14 @@ export async function GET(request: NextRequest) {
   if (from > to) [from, to] = [to, from];
   const range = dayRange(from, to);
   const view = resolveMemberView(ctx, sp.get(MEMBER_PARAM));
+  const { account } = await resolveAccountFilter(ctx.spaceId, sp.get(ACCOUNT_PARAM));
 
   const rows = await db.transaction.findMany({
     where: {
       spaceId: ctx.spaceId,
       date: { gte: range.start, lt: range.end },
       ...(view.memberId ? { memberId: view.memberId } : {}),
+      ...(account ? { OR: [{ accountId: account.id }, { toAccountId: account.id }] } : {}),
     },
     include: { category: true, account: true, toAccount: true, card: true, member: { select: { name: true } } },
     orderBy: { date: "asc" },
@@ -75,7 +78,7 @@ export async function GET(request: NextRequest) {
   return new Response(body, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="prospera-system${view.member ? `_${fileSlug(view.member.name.split(" ")[0])}` : ""}_${periodFileName({ key: "", from, to })}.csv"`,
+      "Content-Disposition": `attachment; filename="prospera-system${view.member ? `_${fileSlug(view.member.name.split(" ")[0])}` : ""}${account ? `_${fileSlug(account.name)}` : ""}_${periodFileName({ key: "", from, to })}.csv"`,
     },
   });
 }
