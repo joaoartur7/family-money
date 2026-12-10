@@ -51,6 +51,14 @@ function niceTicks([lo, hi]: [number, number]) {
 /* Receitas x despesas por mês (colunas agrupadas)                      */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Rótulos do eixo X: em séries longas (ex.: dia a dia), um a cada N, com
+ * espaçamento regular; nas curtas, o padrão do Recharts.
+ */
+function tickInterval(count: number) {
+  return count > 12 ? Math.ceil(count / 10) - 1 : undefined;
+}
+
 export function CashflowChart({
   data,
   height = 260,
@@ -73,6 +81,7 @@ export function CashflowChart({
             <CartesianGrid vertical={false} stroke={t.grid} />
             <XAxis
               dataKey="label"
+              interval={tickInterval(data.length)}
               tickLine={false}
               axisLine={{ stroke: t.axis }}
               tick={{ fill: t.text, fontSize: 12 }}
@@ -138,7 +147,14 @@ export function NetWorthChart({
             </linearGradient>
           </defs>
           <CartesianGrid vertical={false} stroke={t.grid} />
-          <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: t.axis }} tick={{ fill: t.text, fontSize: 12 }} dy={6} />
+          <XAxis
+            dataKey="label"
+            interval={tickInterval(data.length)}
+            tickLine={false}
+            axisLine={{ stroke: t.axis }}
+            tick={{ fill: t.text, fontSize: 12 }}
+            dy={6}
+          />
           <YAxis
             tickLine={false}
             axisLine={false}

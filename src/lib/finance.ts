@@ -202,38 +202,68 @@ export async function getMonthlySeries(spaceId: string, months: string[], extra:
 }
 
 /**
- * Evolução do patrimônio: saldos iniciais + (receitas − despesas) acumuladas
- * até o fim de cada mês. Transferências e pagamentos de fatura se anulam.
+ * Períodos de um gráfico (dias ou meses) dentro de [start, end). `keyOf` diz
+ * em qual período cai cada data (ex.: `monthOf` ou `toISODate`).
  */
-export async function getNetWorthSeries(spaceId: string, months: string[]) {
-  if (months.length === 0) return [];
-  const start = monthRange(months[0]).start;
-  const [initial, before, series] = await Promise.all([
-    db.account.aggregate({ where: { spaceId }, _sum: { initialBalanceCents: true } }),
-    db.transaction.groupBy({
-      by: ["type"],
-      where: { spaceId, paid: true, date: { lt: start }, type: { in: ["INCOME", "EXPENSE"] } },
-      _sum: { amountCents: true },
-    }),
-    getMonthlySeriesPaid(spaceId, months),
-  ]);
-  let running = initial._sum.initialBalanceCents ?? 0;
-  for (const r of before) running += r.type === "INCOME" ? (r._sum.amountCents ?? 0) : -(r._sum.amountCents ?? 0);
-  return series.map((s) => {
-    running += s.income - s.expense;
-    return { month: s.month, value: running };
+export type SeriesBuckets = { keys: string[]; start: Date; end: Date; keyOf: (date: Date) => string };
+
+/** Receitas e despesas em cada período (dia ou mês) do intervalo. */
+export async function getFlowSeries(spaceId: string, b: SeriesBuckets, extra: Prisma.TransactionWhereInput = {}) {
+  if (b.keys.length === 0) return [];
+  const txs = await db.transaction.findMany({
+    where: { spaceId, date: { gte: b.start, lt: b.end }, type: { in: ["INCOME", "EXPENSE"] }, ...extra },
+    select: { type: true, amountCents: true, date: true },
+  });
+  const map = new Map(b.keys.map((key) => [key, { key, income: 0, expense: 0 }]));
+  for (const t of txs) {
+    const row = map.get(b.keyOf(t.date));
+    if (!row) continue;
+    if (t.type === "INCOME") row.income += t.amountCents;
+    else row.expense += t.amountCents;
+  }
+  return b.keys.map((key) => {
+    const r = map.get(key)!;
+    return { ...r, net: r.income - r.expense };
   });
 }
 
 /**
- * Saldo somado de algumas contas no fim de cada mês (ex.: as contas de que um
- * membro é titular): saldos iniciais + receitas − despesas − transferências
+ * Evolução do patrimônio: saldos iniciais + (receitas − despesas) acumuladas
+ * até o fim de cada período (o último termina no fim do intervalo).
+ * Transferências e pagamentos de fatura se anulam.
+ */
+export async function getNetWorthSeries(spaceId: string, b: SeriesBuckets) {
+  if (b.keys.length === 0) return [];
+  const paidFlows = { spaceId, paid: true, type: { in: ["INCOME" as const, "EXPENSE" as const] } };
+  const [initial, before, txs] = await Promise.all([
+    db.account.aggregate({ where: { spaceId }, _sum: { initialBalanceCents: true } }),
+    db.transaction.groupBy({ by: ["type"], where: { ...paidFlows, date: { lt: b.start } }, _sum: { amountCents: true } }),
+    db.transaction.findMany({
+      where: { ...paidFlows, date: { gte: b.start, lt: b.end } },
+      select: { type: true, amountCents: true, date: true },
+    }),
+  ]);
+  let running = initial._sum.initialBalanceCents ?? 0;
+  for (const r of before) running += r.type === "INCOME" ? (r._sum.amountCents ?? 0) : -(r._sum.amountCents ?? 0);
+  const delta = new Map(b.keys.map((key) => [key, 0]));
+  for (const t of txs) {
+    const key = b.keyOf(t.date);
+    if (delta.has(key)) delta.set(key, delta.get(key)! + (t.type === "INCOME" ? t.amountCents : -t.amountCents));
+  }
+  return b.keys.map((key) => {
+    running += delta.get(key)!;
+    return { key, value: running };
+  });
+}
+
+/**
+ * Saldo somado de algumas contas no fim de cada período (ex.: as contas de que
+ * um membro é titular): saldos iniciais + receitas − despesas − transferências
  * enviadas + recebidas − pagamentos de fatura, só o que foi pago/recebido.
  */
-export async function getAccountsBalanceSeries(spaceId: string, accountIds: string[], months: string[]) {
-  if (months.length === 0) return [];
-  if (accountIds.length === 0) return months.map((month) => ({ month, value: 0 }));
-  const end = monthRange(months[months.length - 1]).end;
+export async function getAccountsBalanceSeries(spaceId: string, accountIds: string[], b: SeriesBuckets) {
+  if (b.keys.length === 0) return [];
+  if (accountIds.length === 0) return b.keys.map((key) => ({ key, value: 0 }));
   const ids = new Set(accountIds);
   const [initial, txs, payments] = await Promise.all([
     db.account.aggregate({ where: { spaceId, id: { in: accountIds } }, _sum: { initialBalanceCents: true } }),
@@ -241,24 +271,25 @@ export async function getAccountsBalanceSeries(spaceId: string, accountIds: stri
       where: {
         spaceId,
         paid: true,
-        date: { lt: end },
+        date: { lt: b.end },
         OR: [{ accountId: { in: accountIds } }, { toAccountId: { in: accountIds } }],
       },
       select: { type: true, amountCents: true, date: true, accountId: true, toAccountId: true },
     }),
     db.invoicePayment.findMany({
-      where: { spaceId, accountId: { in: accountIds }, date: { lt: end } },
+      where: { spaceId, accountId: { in: accountIds }, date: { lt: b.end } },
       select: { amountCents: true, date: true },
     }),
   ]);
 
-  const firstMonth = months[0];
-  const byMonth = new Map(months.map((m) => [m, 0]));
+  const delta = new Map(b.keys.map((key) => [key, 0]));
   let running = initial._sum.initialBalanceCents ?? 0;
   const add = (date: Date, v: number) => {
-    const m = monthOf(date);
-    if (m < firstMonth) running += v;
-    else if (byMonth.has(m)) byMonth.set(m, byMonth.get(m)! + v);
+    if (date < b.start) running += v;
+    else {
+      const key = b.keyOf(date);
+      if (delta.has(key)) delta.set(key, delta.get(key)! + v);
+    }
   };
   for (const t of txs) {
     const fromMine = t.accountId != null && ids.has(t.accountId);
@@ -268,27 +299,10 @@ export async function getAccountsBalanceSeries(spaceId: string, accountIds: stri
     else if (t.type === "TRANSFER") add(t.date, (toMine ? t.amountCents : 0) - (fromMine ? t.amountCents : 0));
   }
   for (const p of payments) add(p.date, -p.amountCents);
-  return months.map((month) => {
-    running += byMonth.get(month) ?? 0;
-    return { month, value: running };
+  return b.keys.map((key) => {
+    running += delta.get(key)!;
+    return { key, value: running };
   });
-}
-
-async function getMonthlySeriesPaid(spaceId: string, months: string[]) {
-  const start = monthRange(months[0]).start;
-  const end = monthRange(months[months.length - 1]).end;
-  const txs = await db.transaction.findMany({
-    where: { spaceId, paid: true, date: { gte: start, lt: end }, type: { in: ["INCOME", "EXPENSE"] } },
-    select: { type: true, amountCents: true, date: true },
-  });
-  const map = new Map(months.map((m) => [m, { month: m, income: 0, expense: 0 }]));
-  for (const t of txs) {
-    const row = map.get(monthOf(t.date));
-    if (!row) continue;
-    if (t.type === "INCOME") row.income += t.amountCents;
-    else row.expense += t.amountCents;
-  }
-  return months.map((m) => map.get(m)!);
 }
 
 export type CategorySlice = {

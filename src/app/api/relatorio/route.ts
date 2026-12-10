@@ -1,13 +1,14 @@
 import type { NextRequest } from "next/server";
 import { getContext, getCurrentUser } from "@/lib/auth";
-import { getReportData, resolveReportPeriod } from "@/lib/report/data";
+import { getReportData, periodFileName, resolveReportPeriod } from "@/lib/report/data";
 import { renderReportPdf } from "@/lib/report/pdf";
 import { MEMBER_PARAM, resolveMemberView } from "@/lib/member-view";
 import { fileSlug } from "@/lib/utils";
 
 /**
- * Baixa o relatório do período em PDF (?periodo=3|6|12|ano), o mesmo da
- * página Relatórios. Na família, ?membro=<id> faz o relatório de um membro
+ * Baixa o relatório do período em PDF, o mesmo da página Relatórios:
+ * ?periodo=3|6|12|ano, ?periodo=mes&mes=YYYY-MM ou
+ * ?periodo=personalizado&de=YYYY-MM-DD&ate=YYYY-MM-DD. Na família, ?membro=<id> faz o relatório de um membro
  * (o anfitrião vê qualquer um; os outros, só o próprio). Exportar (PDF ou
  * CSV) é do Premium.
  */
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
     });
   }
   const sp = request.nextUrl.searchParams;
-  const period = resolveReportPeriod(sp.get("periodo"), false);
+  const period = resolveReportPeriod({ periodo: sp.get("periodo"), mes: sp.get("mes"), de: sp.get("de"), ate: sp.get("ate") }, false);
   const view = resolveMemberView(ctx, sp.get(MEMBER_PARAM));
 
   const report = await getReportData(ctx, period, view);
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="prospera-system_relatorio${who}_${period.from}_${period.to}.pdf"`,
+      "Content-Disposition": `attachment; filename="prospera-system_relatorio${who}_${periodFileName(period)}.pdf"`,
       "Cache-Control": "private, no-store",
     },
   });

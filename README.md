@@ -26,7 +26,7 @@
 | **Cartões** | Limite, limite disponível, dia de fechamento e de vencimento, faturas mês a mês (aberta, fechada, vencida, paga), compras parceladas em até 48x, assinaturas (streaming, academia...) que entram na fatura todo mês até serem canceladas, e pagamento de fatura. |
 | **Metas** | Reserva de emergência, viagens, compras e outras; aportes e resgates, prazo, quanto guardar por mês e histórico. |
 | **Família** | Espaço compartilhado com um **host** e **membros**, convite por código ou link, troca de host, remoção de membros e gastos por pessoa. |
-| **Relatórios** | Receitas x despesas, evolução do patrimônio, despesas por categoria, receitas por origem, gastos por membro, histórico mensal em tabela, maiores despesas, relatório em PDF para baixar e exportação em CSV. |
+| **Relatórios** | Receitas x despesas, evolução do patrimônio, despesas por categoria, receitas por origem, gastos por membro, histórico em tabela, maiores despesas, relatório em PDF para baixar e exportação em CSV. Período de 3, 6 ou 12 meses, o ano atual, **um mês** específico ou **personalizado** (qualquer data inicial e final); em períodos de até 45 dias, os gráficos e o histórico vão dia a dia. |
 | **Visual** | Interface moderna e minimalista, tema claro/escuro/sistema e layout responsivo (celular, tablet e desktop). |
 | **App** | Botão **Instalar o app**: no celular (Android e iPhone) instala pelo navegador; no computador baixa o instalador para Windows (.exe), Mac (.dmg) ou Linux (.deb e AppImage). Janela própria, ícone e aviso quando não há internet. |
 

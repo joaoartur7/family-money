@@ -1,14 +1,17 @@
 import type { NextRequest } from "next/server";
 import { getContext, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { currentMonth, isValidMonth, monthRange, toISODate } from "@/lib/dates";
+import { currentMonth, dayRange, isValidMonth, lastDayOfMonth, toISODate } from "@/lib/dates";
+import { isReportDate, periodFileName } from "@/lib/report/data";
 import { MEMBER_PARAM, resolveMemberView } from "@/lib/member-view";
 import { fileSlug } from "@/lib/utils";
 
 function csvCell(value: string | number | null | undefined) {
   const s = value == null ? "" : String(value);
-  // Evita injeção de fórmulas ao abrir no Excel/Sheets.
-  const safe = /^[=+\-@\t\r]/.test(s) && typeof value === "string" ? `'${s}` : s;
+  // Evita injeção de fórmulas ao abrir no Excel/Sheets. Números (ex.: "-123,45")
+  // passam como estão, para continuarem somáveis na planilha.
+  const isNumber = /^-?\d+(?:,\d+)?$/.test(s);
+  const safe = /^[=+\-@\t\r]/.test(s) && typeof value === "string" && !isNumber ? `'${s}` : s;
   return /[";\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
@@ -16,6 +19,7 @@ const TYPE_LABEL = { INCOME: "Receita", EXPENSE: "Despesa", TRANSFER: "Transfer�
 
 /**
  * Exporta os lançamentos do período em CSV (separador ";", padrão brasileiro).
+ * ?de= e ?ate= aceitam meses (YYYY-MM) ou datas (YYYY-MM-DD), inclusive.
  * Na família, ?membro=<id> exporta só os lançamentos daquele responsável
  * (o anfitrião escolhe qualquer membro; os outros, só a si mesmos).
  */
@@ -30,14 +34,19 @@ export async function GET(request: NextRequest) {
   }
 
   const sp = request.nextUrl.searchParams;
-  const from = isValidMonth(sp.get("de")) ? sp.get("de")! : currentMonth();
-  const to = isValidMonth(sp.get("ate")) ? sp.get("ate")! : from;
+  // Mês vira do dia 1 ao último dia; sem "ate", vai até o fim do mês de "de".
+  const asDay = (v: string | null, end: boolean) =>
+    isReportDate(v) ? v : isValidMonth(v) && isReportDate(`${v}-01`) ? (end ? lastDayOfMonth(v) : `${v}-01`) : null;
+  let from = asDay(sp.get("de"), false) ?? `${currentMonth()}-01`;
+  let to = asDay(sp.get("ate"), true) ?? lastDayOfMonth(from.slice(0, 7));
+  if (from > to) [from, to] = [to, from];
+  const range = dayRange(from, to);
   const view = resolveMemberView(ctx, sp.get(MEMBER_PARAM));
 
   const rows = await db.transaction.findMany({
     where: {
       spaceId: ctx.spaceId,
-      date: { gte: monthRange(from).start, lt: monthRange(to).end },
+      date: { gte: range.start, lt: range.end },
       ...(view.memberId ? { memberId: view.memberId } : {}),
     },
     include: { category: true, account: true, toAccount: true, card: true, member: { select: { name: true } } },
@@ -66,7 +75,7 @@ export async function GET(request: NextRequest) {
   return new Response(body, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="prospera-system${view.member ? `_${fileSlug(view.member.name.split(" ")[0])}` : ""}_${from}_${to}.csv"`,
+      "Content-Disposition": `attachment; filename="prospera-system${view.member ? `_${fileSlug(view.member.name.split(" ")[0])}` : ""}_${periodFileName({ key: "", from, to })}.csv"`,
     },
   });
 }

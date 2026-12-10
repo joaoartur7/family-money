@@ -1,7 +1,7 @@
 import path from "node:path";
 import PDFDocument from "pdfkit";
 import { SITE } from "@/lib/site";
-import { capitalize, formatDate, monthAbbr, monthLabel, monthShortLabel } from "@/lib/dates";
+import { formatDate } from "@/lib/dates";
 import { formatBRL, formatBRLCompact } from "@/lib/money";
 import { periodLabel, type ReportData, type ReportPeriod } from "./data";
 
@@ -250,10 +250,10 @@ function drawHeader(w: Writer, spaceName: string, label: string, generatedAt: Da
 
 function drawSummary(w: Writer, report: ReportData) {
   const { doc } = w;
-  const { income, expense, net, savingsRate, avgExpense } = report.totals;
+  const { income, expense, net, savingsRate, avgExpense, avgUnit } = report.totals;
   const tiles = [
     { label: "Receitas no período", value: formatBRL(income), hint: "Tudo o que entrou" },
-    { label: "Despesas no período", value: formatBRL(expense), hint: `Média de ${formatBRL(avgExpense)}/mês` },
+    { label: "Despesas no período", value: formatBRL(expense), hint: `Média de ${formatBRL(avgExpense)}/${avgUnit}` },
     {
       label: "Resultado",
       value: formatBRL(net),
@@ -312,7 +312,7 @@ function barPath(doc: Doc, x: number, baseY: number, width: number, height: numb
 function drawCashflow(w: Writer, report: ReportData) {
   const { doc } = w;
   const chartH = 200;
-  w.section("Receitas x despesas", "Total por mês", chartH + 20);
+  w.section("Receitas x despesas", report.granularity === "day" ? "Total por dia" : "Total por mês", chartH + 20);
 
   // Legenda (duas séries).
   let lx = M;
@@ -350,7 +350,8 @@ function drawCashflow(w: Writer, report: ReportData) {
   const n = Math.max(1, report.series.length);
   const groupW = plotW / n;
   const barW = Math.max(3, Math.min(20, (groupW * 0.62 - 2) / 2));
-  const long = report.series.length > 6;
+  // Com muitos dias, só alguns rótulos no eixo (o primeiro, o último e a cada `step`).
+  const step = Math.max(1, Math.ceil(n / 16));
   report.series.forEach((s, i) => {
     const cx = plotX + groupW * i + groupW / 2;
     const hIncome = (s.income / top) * plotH;
@@ -359,12 +360,10 @@ function drawCashflow(w: Writer, report: ReportData) {
     doc.fill(C.chartIncome);
     barPath(doc, cx + 1, baseY, barW, hExpense, 3);
     doc.fill(C.chartExpense);
-    w.text(long ? monthShortLabel(s.month) : monthAbbr(s.month), cx - groupW / 2, baseY + 7, {
-      size: 7.5,
-      color: C.muted,
-      width: groupW,
-      align: "center",
-    });
+    if (i % step === 0 || i === n - 1) {
+      const labelW = Math.max(groupW, 32);
+      w.text(s.label, cx - labelW / 2, baseY + 7, { size: 7.5, color: C.muted, width: labelW, align: "center" });
+    }
   });
   w.y += chartH;
 }
@@ -429,22 +428,24 @@ function drawHistory(w: Writer, report: ReportData) {
   // No relatório de um membro, a última coluna é o saldo das contas de que ele
   // é titular (sem contas, fica "—").
   const balances = !report.member || report.member.hasAccounts;
+  const daily = report.granularity === "day";
+  // Dia a dia, só os dias com lançamentos.
+  const rows = daily ? report.series.filter((s) => s.income || s.expense) : report.series;
+  const what = report.member ? "saldo das contas do membro" : "patrimônio";
   w.section(
-    "Histórico mensal",
-    report.member
-      ? "Valores dos gráficos, mês a mês; saldo das contas do membro no fim de cada mês"
-      : "Valores dos gráficos, mês a mês; patrimônio no fim de cada mês",
+    daily ? "Histórico diário" : "Histórico mensal",
+    daily ? `Os dias com lançamentos; ${what} no fim de cada dia` : `Valores dos gráficos, mês a mês; ${what} no fim de cada mês`,
     22 + 20 * 3,
   );
   const cols: Column[] = [
-    { label: "Mês", width: 155 },
+    { label: daily ? "Dia" : "Mês", width: 155 },
     { label: "Receitas", width: 90, align: "right" },
     { label: "Despesas", width: 90, align: "right" },
     { label: "Resultado", width: 90, align: "right" },
     { label: report.member ? "Saldo das contas" : "Patrimônio", width: CONTENT_W - 155 - 270, align: "right" },
   ];
   const rowH = 20;
-  const netWorth = new Map(balances ? report.netWorth.map((n) => [n.month, n.value]) : []);
+  const netWorth = new Map(balances ? report.netWorth.map((n) => [n.key, n.value]) : []);
   w.ensure(22 + rowH * 2);
   tableHeader(w, cols);
 
@@ -464,15 +465,15 @@ function drawHistory(w: Writer, report: ReportData) {
     });
   };
 
-  for (const s of report.series) {
+  for (const s of rows) {
     if (w.y + rowH > BOTTOM) {
       doc.addPage();
       w.y = M;
       tableHeader(w, cols);
     }
-    const nw = netWorth.get(s.month);
+    const nw = netWorth.get(s.key);
     drawRow([
-      { text: capitalize(monthLabel(s.month)) },
+      { text: daily ? s.fullLabel.replace(/-feira/, "") : s.fullLabel },
       { text: formatBRL(s.income), color: C.income },
       { text: formatBRL(s.expense) },
       { text: formatBRL(s.net), color: s.net < 0 ? C.danger : C.fg },

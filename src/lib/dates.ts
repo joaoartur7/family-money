@@ -123,6 +123,36 @@ export function addMonthsToISODate(iso: string, delta: number) {
   return `${target}-${pad(Math.min(d, daysInMonth(year, month)))}`;
 }
 
+/** "2026-12-05" + n dias -> "YYYY-MM-DD". */
+export function addDaysISO(iso: string, delta: number) {
+  return toISODate(new Date(dateFromISO(iso).getTime() + delta * 86_400_000));
+}
+
+/** Último dia do mês: "2026-02" -> "2026-02-28". */
+export function lastDayOfMonth(month: string) {
+  const { year, month: m } = splitMonth(month);
+  return `${month}-${pad(daysInMonth(year, m))}`;
+}
+
+/** Intervalo [start, end) em UTC que cobre os dias de `from` até `to` (inclusive). */
+export function dayRange(from: string, to: string) {
+  const [y1, m1, d1] = from.split("-").map(Number);
+  const [y2, m2, d2] = to.split("-").map(Number);
+  return { start: new Date(Date.UTC(y1, m1 - 1, d1)), end: new Date(Date.UTC(y2, m2 - 1, d2 + 1)) };
+}
+
+/** Dias de `from` até `to` (inclusive), como "YYYY-MM-DD". */
+export function daysBetween(from: string, to: string) {
+  const out: string[] = [];
+  let cur = from;
+  let guard = 0;
+  while (cur <= to && guard++ < 4000) {
+    out.push(cur);
+    cur = addDaysISO(cur, 1);
+  }
+  return out;
+}
+
 /** "2026-12" -> "dezembro de 2026" */
 export function monthLabel(month: string) {
   const { year, month: m } = splitMonth(month);
