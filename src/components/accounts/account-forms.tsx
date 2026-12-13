@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { saveAccountAction } from "@/actions/accounts";
 import { saveTransferAction } from "@/actions/transactions";
 import { useActionForm } from "@/components/ui/use-action-form";
@@ -10,14 +10,16 @@ import { MoneyInput } from "@/components/ui/money-input";
 import { ColorPicker } from "@/components/ui/pickers";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Button } from "@/components/ui/button";
-import { ACCOUNT_TYPE_LABEL, COLOR_SWATCHES } from "@/lib/defaults";
+import { ACCOUNT_TYPE_LABEL, BANK_ACCOUNT_TYPES, CASH_ACCOUNT_TYPES, COLOR_SWATCHES, isCashAccount } from "@/lib/defaults";
 import { OwnerField, type OwnerOptions } from "@/components/family/owner-field";
+
+type AccountType = keyof typeof ACCOUNT_TYPE_LABEL;
 
 export type AccountInitial = {
   id: string;
   name: string;
   institution: string | null;
-  type: keyof typeof ACCOUNT_TYPE_LABEL;
+  type: AccountType;
   initialBalanceCents: number;
   color: string;
   ownerId: string | null;
@@ -29,31 +31,72 @@ function localToday() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export function AccountForm({ initial, onDone, owners }: { initial?: AccountInitial; onDone?: () => void; owners?: OwnerOptions }) {
+/** Exemplos de nome e de "onde fica" para cada tipo de dinheiro em espécie. */
+const CASH_HINTS: Partial<Record<AccountType, { name: string; place: string }>> = {
+  CASH: { name: "Ex.: Dinheiro em casa", place: "Ex.: Cofre do quarto" },
+  WALLET: { name: "Ex.: Minha carteira", place: "Ex.: Bolsa" },
+  PIGGY_BANK: { name: "Ex.: Cofrinho da Júlia", place: "Ex.: Estante da sala" },
+};
+
+export function AccountForm({
+  initial,
+  onDone,
+  owners,
+  defaultType = "CHECKING",
+}: {
+  initial?: AccountInitial;
+  onDone?: () => void;
+  owners?: OwnerOptions;
+  /** Tipo já escolhido numa conta nova (ex.: "Adicionar dinheiro" abre em Dinheiro vivo). */
+  defaultType?: AccountType;
+}) {
   const [state, action, pending] = useActionForm(saveAccountAction, () => onDone?.());
+  const [type, setType] = useState<AccountType>(initial?.type ?? defaultType);
+  const cash = isCashAccount(type);
   const fe = state?.fieldErrors ?? {};
   return (
     <form onSubmit={action} className="space-y-4" noValidate>
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Nome da conta" htmlFor="acc-name" error={fe.name}>
-          <Input id="acc-name" name="name" defaultValue={initial?.name} placeholder="Ex.: Conta conjunta" autoFocus aria-invalid={!!fe.name} />
+        <Field label="Tipo" htmlFor="acc-type">
+          <Select id="acc-type" name="type" value={type} onChange={(e) => setType(e.target.value as AccountType)}>
+            <optgroup label="Banco">
+              {BANK_ACCOUNT_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {ACCOUNT_TYPE_LABEL[t]}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Dinheiro em espécie">
+              {CASH_ACCOUNT_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {ACCOUNT_TYPE_LABEL[t]}
+                </option>
+              ))}
+            </optgroup>
+          </Select>
         </Field>
-        <Field label="Instituição" htmlFor="acc-inst" hint="Opcional">
-          <Input id="acc-inst" name="institution" defaultValue={initial?.institution ?? ""} placeholder="Ex.: Nubank, Itaú" />
+        <Field label="Nome" htmlFor="acc-name" error={fe.name}>
+          <Input
+            id="acc-name"
+            name="name"
+            defaultValue={initial?.name}
+            placeholder={CASH_HINTS[type]?.name ?? "Ex.: Conta conjunta"}
+            autoFocus
+            aria-invalid={!!fe.name}
+          />
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Tipo" htmlFor="acc-type">
-          <Select id="acc-type" name="type" defaultValue={initial?.type ?? "CHECKING"}>
-            {Object.entries(ACCOUNT_TYPE_LABEL).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
+        <Field label={cash ? "Onde fica" : "Instituição"} htmlFor="acc-inst" hint="Opcional">
+          <Input id="acc-inst" name="institution" defaultValue={initial?.institution ?? ""} placeholder={CASH_HINTS[type]?.place ?? "Ex.: Nubank, Itaú"} maxLength={60} />
         </Field>
-        <Field label="Saldo inicial" htmlFor="acc-balance" error={fe.initialBalance} hint="Saldo antes dos lançamentos no app.">
+        <Field
+          label={cash ? "Quanto tem" : "Saldo inicial"}
+          htmlFor="acc-balance"
+          error={fe.initialBalance}
+          hint={cash ? "O valor antes dos lançamentos no app." : "Saldo antes dos lançamentos no app."}
+        >
           <MoneyInput id="acc-balance" name="initialBalance" defaultCents={initial?.initialBalanceCents ?? null} />
         </Field>
       </div>
@@ -68,16 +111,27 @@ export function AccountForm({ initial, onDone, owners }: { initial?: AccountInit
             Cancelar
           </Button>
         ) : null}
-        <SubmitButton pending={pending} pendingText="Salvando...">{initial ? "Salvar alterações" : "Criar conta"}</SubmitButton>
+        <SubmitButton pending={pending} pendingText="Salvando...">{initial ? "Salvar alterações" : cash ? "Adicionar dinheiro" : "Criar conta"}</SubmitButton>
       </div>
     </form>
   );
 }
 
-export function AccountDialog({ trigger, initial, owners }: { trigger: ReactNode; initial?: AccountInitial; owners?: OwnerOptions }) {
+export function AccountDialog({
+  trigger,
+  initial,
+  owners,
+  defaultType,
+}: {
+  trigger: ReactNode;
+  initial?: AccountInitial;
+  owners?: OwnerOptions;
+  defaultType?: AccountType;
+}) {
+  const title = initial ? "Editar conta" : defaultType && isCashAccount(defaultType) ? "Adicionar dinheiro" : "Nova conta";
   return (
-    <DialogTrigger trigger={trigger} title={initial ? "Editar conta" : "Nova conta"}>
-      {(close) => <AccountForm initial={initial} onDone={close} owners={owners} />}
+    <DialogTrigger trigger={trigger} title={title}>
+      {(close) => <AccountForm initial={initial} onDone={close} owners={owners} defaultType={defaultType} />}
     </DialogTrigger>
   );
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BadgeCheck, Building2, Gem, Landmark, LineChart, PiggyBank, Plus, Scale, Wallet } from "lucide-react";
+import { BadgeCheck, Gem, Landmark, Plus, Scale } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { getPatrimony } from "@/lib/patrimony";
 import { formatBRL } from "@/lib/money";
@@ -15,16 +15,9 @@ import { CategoryIcon } from "@/components/category-icon";
 import { AssetActions, AssetDialog } from "@/components/patrimony/asset-forms";
 import { ownerOptions, resolveMemberView } from "@/lib/member-view";
 import { MemberViewSelect } from "@/components/family/member-view-select";
+import { ACCOUNT_TYPE_ICON } from "@/components/accounts/account-type-icon";
 
 export const metadata: Metadata = { title: "Patrimônio" };
-
-const ACCOUNT_ICON = {
-  CHECKING: Landmark,
-  SAVINGS: PiggyBank,
-  INVESTMENT: LineChart,
-  WALLET: Wallet,
-  OTHER: Building2,
-} as const;
 
 export default async function PatrimonyPage({ searchParams }: PageProps<"/patrimonio">) {
   const ctx = await getContext();
@@ -145,8 +138,8 @@ export default async function PatrimonyPage({ searchParams }: PageProps<"/patrim
 
         <Card className="overflow-hidden">
           <CardHeader
-            title="Contas"
-            description="Entram sozinhas, com o saldo de hoje."
+            title="Contas e dinheiro"
+            description="Entram sozinhos, com o saldo de hoje."
             action={
               <Link href={view.memberId ? `/contas?membro=${view.memberId}` : "/contas"} className="text-[13px] font-medium text-primary hover:underline">
                 Ver contas
@@ -163,7 +156,7 @@ export default async function PatrimonyPage({ searchParams }: PageProps<"/patrim
           ) : (
             <ul className="mt-4 divide-y divide-border">
               {accounts.map((a) => {
-                const Icon = ACCOUNT_ICON[a.type];
+                const Icon = ACCOUNT_TYPE_ICON[a.type];
                 return (
                   <li key={a.id} className="flex items-center gap-3 px-5 py-3.5">
                     <span

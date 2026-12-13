@@ -12,7 +12,7 @@ export async function getFormOptions(ctx: AppContext) {
     }),
     db.account.findMany({
       where: { spaceId: ctx.spaceId, archived: false },
-      select: { id: true, name: true, color: true },
+      select: { id: true, name: true, color: true, type: true },
       orderBy: { createdAt: "asc" },
     }),
     db.creditCard.findMany({

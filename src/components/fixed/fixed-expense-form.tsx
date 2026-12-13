@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { saveFixedExpenseAction } from "@/actions/fixed-expenses";
 import { useActionForm } from "@/components/ui/use-action-form";
 import { Field, FormError, Input, Label, Select, Textarea } from "@/components/ui/field";
+import { AccountOptgroups } from "@/components/accounts/account-optgroups";
 import { MoneyInput } from "@/components/ui/money-input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Button } from "@/components/ui/button";
@@ -440,15 +441,7 @@ export function FixedExpenseForm({
         </Field>
         <Field label={income ? "Recebido em" : financing ? "Pago com a conta" : "Pago com"} htmlFor="fx-source" error={fe.source}>
           <Select id="fx-source" name="source" value={source} onChange={(e) => setSource(e.target.value)}>
-            {sourceAccounts.length ? (
-              <optgroup label="Contas">
-                {sourceAccounts.map((a) => (
-                  <option key={a.id} value={`acc:${a.id}`}>
-                    {a.name}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
+            <AccountOptgroups accounts={sourceAccounts} />
             {sourceCards.length ? (
               <optgroup label="Cartões de crédito">
                 {sourceCards.map((c) => (

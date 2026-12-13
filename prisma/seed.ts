@@ -104,7 +104,7 @@ async function main() {
 
   /* ---------------- Contas ---------------- */
   // ownerId: titular da conta (sem titular = da família toda).
-  const acc = async (name: string, type: "CHECKING" | "SAVINGS" | "INVESTMENT" | "WALLET", institution: string | null, initial: number, color: string, ownerId: string | null = null) =>
+  const acc = async (name: string, type: "CHECKING" | "SAVINGS" | "INVESTMENT" | "WALLET" | "CASH" | "PIGGY_BANK", institution: string | null, initial: number, color: string, ownerId: string | null = null) =>
     db.account.create({
       data: { spaceId, name, type, institution, initialBalanceCents: initial * 100, color, ownerId, createdById: ana.id, createdAt: dateFromISO(`${months[0]}-01`) },
     });
@@ -113,6 +113,8 @@ async function main() {
   const poupanca = await acc("Poupança", "SAVINGS", "Caixa", 12000, "#257de0");
   const invest = await acc("Investimentos", "INVESTMENT", "XP", 45000, "#0d9488");
   await acc("Carteira", "WALLET", null, 300, "#008a17", carlos.id);
+  await acc("Dinheiro em casa", "CASH", "Cofre do quarto", 800, "#d97706");
+  await acc("Cofrinho da Júlia", "PIGGY_BANK", null, 150, "#db2777", julia.id);
 
   /* ---------------- Cartões ---------------- */
   const roxinho = await db.creditCard.create({

@@ -8,11 +8,12 @@ import { validOwner } from "@/lib/member-view";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { MAX_CENTS, parseMoneyToCents } from "@/lib/money";
 import { atLimit, getPlanLimits, limitReachedMessage, lockedReason } from "@/lib/limits";
+import { isCashAccount } from "@/lib/defaults";
 
 const AccountSchema = z.object({
   name: z.string().trim().min(1, { error: "Informe um nome." }).max(60),
   institution: z.string().trim().max(60).optional(),
-  type: z.enum(["CHECKING", "SAVINGS", "INVESTMENT", "WALLET", "OTHER"]),
+  type: z.enum(["CHECKING", "SAVINGS", "INVESTMENT", "WALLET", "OTHER", "CASH", "PIGGY_BANK"]),
   initialBalance: z.string().transform((v, ctx) => {
     if (!v.trim()) return 0;
     const cents = parseMoneyToCents(v);
@@ -61,7 +62,8 @@ export async function saveAccountAction(_prev: ActionResult, formData: FormData)
     await db.account.create({ data: { ...data, spaceId: ctx.spaceId, createdById: ctx.user.id } });
   }
   revalidatePath("/", "layout");
-  return ok(id ? "Conta atualizada." : "Conta criada.");
+  if (id) return ok("Conta atualizada.");
+  return ok(isCashAccount(d.type) ? "Dinheiro adicionado." : "Conta criada.");
 }
 
 export async function toggleArchiveAccountAction(id: string): Promise<ActionResult> {

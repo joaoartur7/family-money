@@ -1,0 +1,3 @@
+-- AlterEnum
+ALTER TYPE "AccountType" ADD VALUE 'CASH';
+ALTER TYPE "AccountType" ADD VALUE 'PIGGY_BANK';

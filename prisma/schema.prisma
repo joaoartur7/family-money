@@ -26,6 +26,8 @@ enum AccountType {
   INVESTMENT // investimentos
   WALLET // carteira / dinheiro
   OTHER
+  CASH // dinheiro vivo (em casa, no cofre)
+  PIGGY_BANK // cofrinho
 }
 
 enum CategoryKind {

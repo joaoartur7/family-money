@@ -6,6 +6,7 @@ import { Minus, Plus } from "lucide-react";
 import { saveTransactionAction } from "@/actions/transactions";
 import { useActionForm } from "@/components/ui/use-action-form";
 import { Field, FormError, Input, Label, Select, Textarea } from "@/components/ui/field";
+import { AccountOptgroups } from "@/components/accounts/account-optgroups";
 import { MoneyInput } from "@/components/ui/money-input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Button } from "@/components/ui/button";
@@ -193,15 +194,7 @@ export function TransactionForm({
       <div className={cn("grid gap-4", options.isFamily && "sm:grid-cols-2")}>
         <Field label={isExpense ? "Pago com" : "Recebido em"} htmlFor="tx-source" error={fe.source}>
           <Select id="tx-source" name="source" value={source} onChange={(e) => setSource(e.target.value)}>
-            {options.accounts.length ? (
-              <optgroup label="Contas">
-                {options.accounts.map((a) => (
-                  <option key={a.id} value={`acc:${a.id}`}>
-                    {a.name}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
+            <AccountOptgroups accounts={options.accounts} />
             {isExpense && options.cards.length ? (
               <optgroup label="Cartões de crédito">
                 {options.cards.map((c) => (
