@@ -9,9 +9,9 @@ import { lockedReason } from "@/lib/limits";
 import { syncRecurrences } from "@/lib/recurrences";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { formatBRL, splitInstallments } from "@/lib/money";
-import { addMonths, addMonthsToISODate, dateFromISO, invoiceMonthFor, todayISO } from "@/lib/dates";
+import { addMonths, addMonthsToISODate, dateFromISO, invoiceMonthFor, isRangeDate, todayISO } from "@/lib/dates";
 import { dateField, moneyField } from "@/lib/form-fields";
-import { pixInstallmentPlan } from "@/lib/pix-installments";
+import { defaultFirstDue, pixInstallmentPlan } from "@/lib/pix-installments";
 
 
 const TransactionSchema = z.object({
@@ -37,8 +37,6 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
 
   // "Assinatura" no parcelamento: a compra se repete todo mês no cartão.
   const subscription = formData.get("installments") === "assinatura";
-  // Pix parcelado: a 1ª parcela vence na data da compra ("0") ou no mês seguinte ("1").
-  const firstNextMonth = formData.get("firstInstallment") === "1";
   const parsed = TransactionSchema.safeParse({
     type: formData.get("type"),
     description: formData.get("description"),
@@ -186,8 +184,14 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
 
   // Pix parcelado: uma despesa "a pagar" por mês na conta (as que vencem até hoje já entram pagas).
   if (accountId && data.type === "EXPENSE" && data.installments > 1) {
+    // Vencimento da 1ª parcela escolhido pela pessoa (padrão: um mês depois da compra).
+    const firstDue = (formData.get("firstDue") as string) || defaultFirstDue(data.date);
+    if (!isRangeDate(firstDue)) return fail("Revise os campos destacados.", { firstDue: "Informe uma data válida." });
+    if (firstDue < data.date) {
+      return fail("Revise os campos destacados.", { firstDue: "O 1º vencimento não pode ser antes da compra." });
+    }
     const groupId = randomUUID();
-    const parts = pixInstallmentPlan(data.amount, data.installments, data.date, firstNextMonth, todayISO());
+    const parts = pixInstallmentPlan(data.amount, data.installments, firstDue, todayISO());
     await db.transaction.createMany({
       data: parts.map((p) => ({
         ...base,

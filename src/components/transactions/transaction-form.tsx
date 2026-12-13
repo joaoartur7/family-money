@@ -14,6 +14,7 @@ import { iconFor } from "@/components/category-icon";
 import { formatBRL, parseMoneyToCents, splitInstallments } from "@/lib/money";
 import { addMonthsToISODate, formatDate, invoiceMonthFor, monthLabel } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { defaultFirstDue } from "@/lib/pix-installments";
 import type { FormOptions } from "@/lib/options";
 
 export type TransactionInitial = {
@@ -159,7 +160,8 @@ export function TransactionForm({
   const [amountText, setAmountText] = useState("");
   // Pix parcelado: despesa paga com conta, dividida em parcelas mensais "a pagar".
   const [pixPlan, setPixPlan] = useState<"vista" | "parcelado">("vista");
-  const [firstNextMonth, setFirstNextMonth] = useState(true);
+  // Vencimento da 1ª parcela: segue a data da compra (+1 mês) até a pessoa escolher outro.
+  const [firstDueChoice, setFirstDueChoice] = useState<string | null>(null);
   const [showNotes, setShowNotes] = useState(!!initial?.notes);
 
   const isCard = source.startsWith("card:");
@@ -178,16 +180,18 @@ export function TransactionForm({
     return { invoice, parts, cents };
   }, [card, date, amountText, installments, subscription]);
 
+  const firstDue = firstDueChoice ?? (date ? defaultFirstDue(date) : "");
+  const firstDueBeforePurchase = !!firstDue && !!date && firstDue < date;
+
   const pixPreview = useMemo(() => {
-    if (!pixParcelado || !date) return null;
+    if (!pixParcelado || !firstDue || firstDueBeforePurchase) return null;
     const cents = parseMoneyToCents(amountText);
-    const offset = firstNextMonth ? 1 : 0;
     return {
       parts: cents ? splitInstallments(cents, pixCount) : null,
-      first: addMonthsToISODate(date, offset),
-      last: addMonthsToISODate(date, offset + pixCount - 1),
+      first: firstDue,
+      last: addMonthsToISODate(firstDue, pixCount - 1),
     };
-  }, [pixParcelado, date, amountText, pixCount, firstNextMonth]);
+  }, [pixParcelado, firstDue, firstDueBeforePurchase, amountText, pixCount]);
 
   const noSources = options.accounts.length === 0 && (!isExpense || options.cards.length === 0);
 
@@ -373,24 +377,28 @@ export function TransactionForm({
             {pixParcelado ? (
               <>
                 <input type="hidden" name="installments" value={pixCount} />
-                <input type="hidden" name="firstInstallment" value={firstNextMonth ? "1" : "0"} />
                 <InstallmentStepper id="tx-pix-installments" text={installmentsText} setText={setInstallmentsText} min={2} />
               </>
             ) : null}
           </div>
           {pixParcelado ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="text-[13px] text-muted">1ª parcela</span>
-              <Segmented
-                label="Quando vence a 1ª parcela"
-                value={firstNextMonth ? "next" : "same"}
-                onChange={(v) => setFirstNextMonth(v === "next")}
-                options={[
-                  ["same", "Na data da compra"],
-                  ["next", "No mês seguinte"],
-                ]}
+            <Field
+              className="mt-3 sm:max-w-[260px]"
+              label="Vencimento da 1ª parcela"
+              htmlFor="tx-first-due"
+              error={fe.firstDue ?? (firstDueBeforePurchase ? "O 1º vencimento não pode ser antes da compra." : undefined)}
+              hint="As outras vencem no mesmo dia dos meses seguintes."
+            >
+              <Input
+                id="tx-first-due"
+                name="firstDue"
+                type="date"
+                value={firstDue}
+                min={date || undefined}
+                onChange={(e) => setFirstDueChoice(e.target.value || null)}
+                aria-invalid={!!fe.firstDue || firstDueBeforePurchase}
               />
-            </div>
+            </Field>
           ) : null}
           {pixParcelado && Number(installmentsText) > MAX_INSTALLMENTS ? (
             <p className="mt-1.5 text-[12px] text-muted">O máximo é {MAX_INSTALLMENTS} parcelas.</p>
