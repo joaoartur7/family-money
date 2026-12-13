@@ -33,7 +33,6 @@ function localToday() {
 
 /** Exemplos de nome e de "onde fica" para cada tipo de dinheiro em espécie. */
 const CASH_HINTS: Partial<Record<AccountType, { name: string; place: string }>> = {
-  CASH: { name: "Ex.: Dinheiro em casa", place: "Ex.: Cofre do quarto" },
   WALLET: { name: "Ex.: Minha carteira", place: "Ex.: Bolsa" },
   PIGGY_BANK: { name: "Ex.: Cofrinho da Júlia", place: "Ex.: Estante da sala" },
 };
@@ -47,7 +46,7 @@ export function AccountForm({
   initial?: AccountInitial;
   onDone?: () => void;
   owners?: OwnerOptions;
-  /** Tipo já escolhido numa conta nova (ex.: "Adicionar dinheiro" abre em Dinheiro vivo). */
+  /** Tipo já escolhido numa conta nova (ex.: "Adicionar dinheiro" abre em Carteira). */
   defaultType?: AccountType;
 }) {
   const [state, action, pending] = useActionForm(saveAccountAction, () => onDone?.());

@@ -13,7 +13,7 @@ import { isCashAccount } from "@/lib/defaults";
 const AccountSchema = z.object({
   name: z.string().trim().min(1, { error: "Informe um nome." }).max(60),
   institution: z.string().trim().max(60).optional(),
-  type: z.enum(["CHECKING", "SAVINGS", "INVESTMENT", "WALLET", "OTHER", "CASH", "PIGGY_BANK"]),
+  type: z.enum(["CHECKING", "SAVINGS", "INVESTMENT", "WALLET", "OTHER", "PIGGY_BANK"]),
   initialBalance: z.string().transform((v, ctx) => {
     if (!v.trim()) return 0;
     const cents = parseMoneyToCents(v);

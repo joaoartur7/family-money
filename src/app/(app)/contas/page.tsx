@@ -74,7 +74,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/contas"
   ) : (
     <AccountDialog
       owners={owners}
-      defaultType="CASH"
+      defaultType="WALLET"
       trigger={
         <Button variant="outline">
           <Banknote />
@@ -165,7 +165,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/contas"
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Saldo em contas" value={formatBRL(inBanks)} icon={<Landmark />} accent="primary" hint="Corrente, poupança e outras" />
-        <StatCard label="Dinheiro" value={formatBRL(cash)} icon={<Banknote />} hint="Dinheiro vivo, carteira e cofrinho" />
+        <StatCard label="Dinheiro" value={formatBRL(cash)} icon={<Banknote />} hint="Carteira e cofrinho" />
         <StatCard label="Investimentos" value={formatBRL(invested)} icon={<LineChart />} hint="Contas do tipo investimento" />
         <StatCard
           label="Patrimônio líquido"
@@ -210,7 +210,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/contas"
                 <h2 id="sec-dinheiro" className="text-[15px] font-semibold tracking-tight text-fg">
                   Dinheiro
                 </h2>
-                <p className="mt-0.5 text-[13px] text-muted">Dinheiro vivo, carteira e cofrinho: o que você tem em espécie.</p>
+                <p className="mt-0.5 text-[13px] text-muted">Carteira e cofrinho: o que você tem em espécie.</p>
               </div>
               {activeCash.length ? newCash : null}
             </div>
@@ -224,7 +224,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/contas"
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-fg">Nenhum dinheiro em espécie ainda</p>
                   <p className="mt-0.5 text-[13px] text-muted">
-                    Cadastre o dinheiro guardado em casa, a carteira ou o cofrinho. Ele entra no saldo e no patrimônio, e dá para pagar e receber com ele.
+                    Cadastre a carteira ou o cofrinho. Ele entra no saldo e no patrimônio, e dá para pagar e receber com ele.
                   </p>
                 </div>
                 {newCash}

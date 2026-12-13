@@ -58,15 +58,14 @@ export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {
   INVESTMENT: "Investimentos",
   WALLET: "Carteira",
   OTHER: "Outra",
-  CASH: "Dinheiro vivo",
   PIGGY_BANK: "Cofrinho",
 };
 
 /** Tipos de conta de banco e de dinheiro em espécie, na ordem do formulário. */
 export const BANK_ACCOUNT_TYPES = ["CHECKING", "SAVINGS", "INVESTMENT", "OTHER"] as const satisfies readonly AccountType[];
-export const CASH_ACCOUNT_TYPES = ["CASH", "WALLET", "PIGGY_BANK"] as const satisfies readonly AccountType[];
+export const CASH_ACCOUNT_TYPES = ["WALLET", "PIGGY_BANK"] as const satisfies readonly AccountType[];
 
-/** Dinheiro em espécie: dinheiro vivo, carteira e cofrinho. */
+/** Dinheiro em espécie: carteira e cofrinho. */
 export function isCashAccount(type: AccountType) {
   return (CASH_ACCOUNT_TYPES as readonly AccountType[]).includes(type);
 }
