@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import {
   Area,
   AreaChart,
@@ -203,6 +204,7 @@ export function CategoryDonut({
   maxSlices = 6,
   height = 220,
   layout = "side",
+  legend,
 }: {
   data: { name: string; color: string; totalCents: number }[];
   total: number;
@@ -211,6 +213,8 @@ export function CategoryDonut({
   height?: number;
   /** "side": rosca ao lado da legenda; "stack": rosca acima da legenda (cards estreitos). */
   layout?: "side" | "stack";
+  /** Legenda própria no lugar da padrão (ex.: linhas que abrem os lançamentos). */
+  legend?: ReactNode;
 }) {
   const t = useChartTheme();
   // Mais que `maxSlices` categorias: o restante vira "Outras".
@@ -219,7 +223,16 @@ export function CategoryDonut({
   const slices = rest > 0 ? [...head, { name: "Outras", color: "#9a9aa2", totalCents: rest }] : head;
 
   return (
-    <div className={layout === "side" ? "grid items-center gap-6 sm:grid-cols-[200px_1fr]" : "flex flex-col gap-5"}>
+    <div
+      className={
+        legend
+          ? // Legenda própria: ao lado da rosca só quando o card é largo; num card estreito, embaixo.
+            "grid items-start gap-5 @xl:grid-cols-[200px_1fr] @xl:gap-6"
+          : layout === "side"
+            ? "grid items-center gap-6 sm:grid-cols-[200px_1fr]"
+            : "flex flex-col gap-5"
+      }
+    >
       <div className="relative mx-auto w-full max-w-[200px]" style={{ height, width: height }} role="img" aria-label="Gráfico de rosca por categoria">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
@@ -263,16 +276,18 @@ export function CategoryDonut({
           <span className="tabular text-[15px] font-semibold text-fg">{formatBRLCompact(total)}</span>
         </div>
       </div>
-      <ul className="space-y-2.5">
-        {slices.map((s) => (
-          <li key={s.name} className="flex items-center gap-2.5 text-[13px]">
-            <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: s.color }} />
-            <span className="min-w-0 flex-1 truncate text-fg">{s.name}</span>
-            <span className="tabular text-muted">{((s.totalCents / (total || 1)) * 100).toFixed(0)}%</span>
-            <span className="tabular w-24 text-right font-medium text-fg">{formatBRL(s.totalCents)}</span>
-          </li>
-        ))}
-      </ul>
+      {legend ?? (
+        <ul className="space-y-2.5">
+          {slices.map((s) => (
+            <li key={s.name} className="flex items-center gap-2.5 text-[13px]">
+              <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: s.color }} />
+              <span className="min-w-0 flex-1 truncate text-fg">{s.name}</span>
+              <span className="tabular text-muted">{((s.totalCents / (total || 1)) * 100).toFixed(0)}%</span>
+              <span className="tabular w-24 text-right font-medium text-fg">{formatBRL(s.totalCents)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

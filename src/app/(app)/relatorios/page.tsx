@@ -15,7 +15,7 @@ import {
 } from "@/lib/report/data";
 import { formatDate } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
-import { cn, percent } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Card, CardHeader } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/misc";
@@ -27,6 +27,8 @@ import { memberQuery, resolveMemberView } from "@/lib/member-view";
 import { MemberViewSelect } from "@/components/family/member-view-select";
 import { ReportPeriodBar } from "@/components/reports/period-bar";
 import { AccountFilterSelect } from "@/components/reports/account-filter-select";
+import { CategoryDrilldown } from "@/components/reports/category-drilldown";
+import { groupCategories } from "@/lib/report/category-groups";
 
 export const metadata: Metadata = { title: "Relatórios" };
 
@@ -54,6 +56,12 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
   const memberFirst = view.member ? (view.member.id === ctx.user.id ? "você" : view.member.name.split(" ")[0]) : null;
   const { income, expense, net, savingsRate, avgExpense, avgUnit } = totals;
   const periodLabel = formatPeriod(period);
+  // Cada categoria abre os lançamentos dela (mesmos filtros do relatório).
+  const drillQuery = `${periodQuery(period)}${mq}`;
+  const listQuery =
+    `${periodTransactionsQuery(period)}&status=paid${memberQuery(view)}` + (account ? `&origem=acc:${encodeURIComponent(account.id)}` : "");
+  const expenseGroups = groupCategories(expenseCats, 7);
+  const incomeGroups = groupCategories(incomeCats);
 
   return (
     <>
@@ -213,40 +221,51 @@ export default async function ReportsPage({ searchParams }: PageProps<"/relatori
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
         <Card>
-          <CardHeader title="Despesas por categoria" description={periodLabel} />
-          <div className="p-5 pt-4">
+          <CardHeader
+            title="Despesas por categoria"
+            description={expenseCats.length ? `${periodLabel} · abra uma categoria para ver os gastos` : periodLabel}
+          />
+          <div className="@container p-5 pt-4">
             {expenseCats.length ? (
-              <CategoryDonut data={expenseCats} total={expense} centerLabel="Despesas" maxSlices={7} />
+              <CategoryDonut
+                data={expenseGroups}
+                total={expense}
+                centerLabel="Despesas"
+                maxSlices={expenseGroups.length}
+                legend={
+                  <CategoryDrilldown
+                    key={drillQuery}
+                    type="EXPENSE"
+                    variant="legend"
+                    groups={expenseGroups}
+                    total={expense}
+                    query={drillQuery}
+                    listHref={`/despesas?${listQuery}`}
+                  />
+                }
+              />
             ) : (
               <p className="py-8 text-center text-sm text-muted">Sem despesas no período.</p>
             )}
           </div>
         </Card>
         <Card>
-          <CardHeader title="Receitas por origem" description={periodLabel} />
+          <CardHeader
+            title="Receitas por origem"
+            description={incomeCats.length ? `${periodLabel} · abra uma origem para ver as receitas` : periodLabel}
+          />
           {incomeCats.length ? (
-            <ul className="space-y-4 p-5">
-              {incomeCats.map((c) => {
-                const pct = percent(c.totalCents, income);
-                return (
-                  <li key={c.id ?? "none"} className="flex items-center gap-3">
-                    <CategoryIcon icon={c.icon} color={c.color} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex justify-between gap-2 text-[13px]">
-                        <span className="truncate font-medium">{c.name}</span>
-                        <span className="tabular">{formatBRL(c.totalCents)}</span>
-                      </div>
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-                          <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "var(--chart-income)" }} />
-                        </div>
-                        <span className="tabular w-10 text-right text-[11px] text-muted">{pct.toFixed(0)}%</span>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="p-5 pt-4">
+              <CategoryDrilldown
+                key={drillQuery}
+                type="INCOME"
+                variant="bars"
+                groups={incomeGroups}
+                total={income}
+                query={drillQuery}
+                listHref={`/receitas?${listQuery}`}
+              />
+            </div>
           ) : (
             <p className="px-5 py-8 text-center text-sm text-muted">Sem receitas no período.</p>
           )}

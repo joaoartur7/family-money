@@ -346,3 +346,82 @@ export async function getReportData(
 }
 
 export type ReportData = Awaited<ReturnType<typeof getReportData>>;
+
+/** Quantos lançamentos a lista de uma categoria mostra (os mais recentes). */
+export const CATEGORY_TRANSACTIONS_LIMIT = 200;
+
+/** Lançamento da lista de uma categoria nos Relatórios. */
+export type CategoryTransaction = {
+  id: string;
+  /** "YYYY-MM-DD". */
+  date: string;
+  description: string;
+  amountCents: number;
+  category: string | null;
+  /** Conta ou "Cartão X". */
+  source: string | null;
+  /** Responsável (na família toda). */
+  member: string | null;
+  /** "2/10" nas parcelas. */
+  installment: string | null;
+};
+
+/**
+ * Os lançamentos que formam uma linha de "Despesas por categoria" ou "Receitas
+ * por origem": os mesmos filtros dos totais do relatório (período, só o que já
+ * foi pago/recebido, membro e conta). `categoryIds`: null = sem categoria.
+ */
+export async function getCategoryTransactions(
+  ctx: AppContext,
+  period: ReportPeriod,
+  type: "INCOME" | "EXPENSE",
+  categoryIds: (string | null)[],
+  view?: MemberView,
+  account: AccountFilter["account"] = null,
+) {
+  const range = dayRange(period.from, period.to);
+  const ids = categoryIds.filter((id): id is string => !!id);
+  const where = {
+    spaceId: ctx.spaceId,
+    type,
+    paid: true,
+    date: { gte: range.start, lt: range.end },
+    ...(view?.memberId ? { memberId: view.memberId } : {}),
+    ...(account ? { accountId: account.id } : {}),
+    OR: [...(ids.length ? [{ categoryId: { in: ids } }] : []), ...(categoryIds.includes(null) ? [{ categoryId: null }] : [])],
+  };
+  const [rows, sum] = await Promise.all([
+    db.transaction.findMany({
+      where,
+      select: {
+        id: true,
+        date: true,
+        description: true,
+        amountCents: true,
+        installmentNumber: true,
+        installmentTotal: true,
+        category: { select: { name: true } },
+        account: { select: { name: true } },
+        card: { select: { name: true } },
+        member: { select: { name: true } },
+      },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      take: CATEGORY_TRANSACTIONS_LIMIT,
+    }),
+    db.transaction.aggregate({ where, _sum: { amountCents: true }, _count: { _all: true } }),
+  ]);
+  const showMember = ctx.isFamily && !view?.memberId;
+  const items: CategoryTransaction[] = rows.map((t) => ({
+    id: t.id,
+    date: toISODate(t.date),
+    description: t.description,
+    amountCents: t.amountCents,
+    category: t.category?.name ?? null,
+    source: t.card ? `Cartão ${t.card.name}` : (t.account?.name ?? null),
+    member: showMember && t.member ? t.member.name.split(" ")[0] : null,
+    installment: t.installmentTotal ? `${t.installmentNumber}/${t.installmentTotal}` : null,
+  }));
+  return { items, count: sum._count._all, totalCents: sum._sum.amountCents ?? 0 };
+}
+
+export type CategoryTransactions = Awaited<ReturnType<typeof getCategoryTransactions>>;
