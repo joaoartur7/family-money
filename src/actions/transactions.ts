@@ -9,8 +9,9 @@ import { lockedReason } from "@/lib/limits";
 import { syncRecurrences } from "@/lib/recurrences";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action";
 import { formatBRL, splitInstallments } from "@/lib/money";
-import { addMonths, addMonthsToISODate, dateFromISO, invoiceMonthFor } from "@/lib/dates";
+import { addMonths, addMonthsToISODate, dateFromISO, invoiceMonthFor, todayISO } from "@/lib/dates";
 import { dateField, moneyField } from "@/lib/form-fields";
+import { pixInstallmentPlan } from "@/lib/pix-installments";
 
 
 const TransactionSchema = z.object({
@@ -36,6 +37,8 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
 
   // "Assinatura" no parcelamento: a compra se repete todo mês no cartão.
   const subscription = formData.get("installments") === "assinatura";
+  // Pix parcelado: a 1ª parcela vence na data da compra ("0") ou no mês seguinte ("1").
+  const firstNextMonth = formData.get("firstInstallment") === "1";
   const parsed = TransactionSchema.safeParse({
     type: formData.get("type"),
     description: formData.get("description"),
@@ -128,8 +131,11 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
         toAccountId: null,
         invoiceMonth: card ? invoiceMonthFor(data.date, card.closingDay, card.dueDay) : null,
         paid: card ? true : data.paid,
-        // Mudou de cartão para conta: deixa de ser parcela (a não ser que seja parcela de um financiamento).
-        ...(card || existing.recurrenceId ? {} : { installmentGroupId: null, installmentNumber: null, installmentTotal: null }),
+        // Mudou de cartão para conta: deixa de ser parcela. Parcelas do Pix parcelado e de
+        // financiamentos continuam parcelas.
+        ...(!card && existing.cardId && !existing.recurrenceId
+          ? { installmentGroupId: null, installmentNumber: null, installmentTotal: null }
+          : {}),
       },
     });
     revalidateAll();
@@ -176,6 +182,28 @@ export async function saveTransactionAction(_prev: ActionResult, formData: FormD
     });
     revalidateAll();
     return ok(`Despesa criada em ${parts.length}x.`);
+  }
+
+  // Pix parcelado: uma despesa "a pagar" por mês na conta (as que vencem até hoje já entram pagas).
+  if (accountId && data.type === "EXPENSE" && data.installments > 1) {
+    const groupId = randomUUID();
+    const parts = pixInstallmentPlan(data.amount, data.installments, data.date, firstNextMonth, todayISO());
+    await db.transaction.createMany({
+      data: parts.map((p) => ({
+        ...base,
+        spaceId: ctx.spaceId,
+        amountCents: p.amountCents,
+        date: dateFromISO(p.date),
+        accountId,
+        installmentGroupId: groupId,
+        installmentNumber: p.number,
+        installmentTotal: parts.length,
+        paid: p.paid,
+        createdById: ctx.user.id,
+      })),
+    });
+    revalidateAll();
+    return ok(`Despesa criada em ${parts.length}x no Pix.`);
   }
 
   await db.transaction.create({

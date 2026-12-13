@@ -132,6 +132,7 @@ export function TransactionList({
                         {item.isPart ? <Badge>Parcial</Badge> : null}
                         {item.installmentTotal ? (
                           <Badge className="tabular">
+                            {item.source?.kind === "account" && !item.recurrence ? "Pix " : ""}
                             {item.installmentNumber}/{item.installmentTotal}
                           </Badge>
                         ) : null}

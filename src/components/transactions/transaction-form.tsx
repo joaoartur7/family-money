@@ -12,7 +12,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Button } from "@/components/ui/button";
 import { iconFor } from "@/components/category-icon";
 import { formatBRL, parseMoneyToCents, splitInstallments } from "@/lib/money";
-import { invoiceMonthFor, monthLabel } from "@/lib/dates";
+import { addMonthsToISODate, formatDate, invoiceMonthFor, monthLabel } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type { FormOptions } from "@/lib/options";
 
@@ -44,6 +44,80 @@ function localToday() {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Botões de escolha lado a lado (ex.: Parcelado | Assinatura). */
+function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly (readonly [T, string])[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex h-10 items-center rounded-xl bg-surface-2 p-1">
+      {options.map(([v, text]) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={value === v}
+          onClick={() => onChange(v)}
+          className={cn(
+            "h-8 cursor-pointer rounded-lg px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors",
+            value === v ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
+          )}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Número de parcelas com − e +. */
+function InstallmentStepper({ id, text, setText, min = 1 }: { id: string; text: string; setText: (v: string) => void; min?: number }) {
+  const n = Math.max(min, clampInstallments(Number(text) || min));
+  return (
+    <div className="flex items-center gap-2">
+      <div className="flex h-10 items-center rounded-xl border border-border bg-surface focus-within:border-primary focus-within:ring-4 focus-within:ring-[var(--ring)]">
+        <button
+          type="button"
+          aria-label="Menos uma parcela"
+          disabled={n <= min}
+          onClick={() => setText(String(Math.max(min, n - 1)))}
+          className="flex size-10 cursor-pointer items-center justify-center text-muted hover:text-fg disabled:cursor-default disabled:opacity-40"
+        >
+          <Minus className="size-4" />
+        </button>
+        <input
+          id={id}
+          inputMode="numeric"
+          autoComplete="off"
+          aria-label="Número de parcelas"
+          value={text}
+          onChange={(e) => setText(e.target.value.replace(/\D/g, "").slice(0, 2))}
+          onBlur={() => setText(String(n))}
+          onFocus={(e) => e.target.select()}
+          className="tabular h-full w-10 bg-transparent text-center text-sm font-medium text-fg outline-none"
+        />
+        <button
+          type="button"
+          aria-label="Mais uma parcela"
+          disabled={n >= MAX_INSTALLMENTS}
+          onClick={() => setText(String(clampInstallments(n + 1)))}
+          className="flex size-10 cursor-pointer items-center justify-center text-muted hover:text-fg disabled:cursor-default disabled:opacity-40"
+        >
+          <Plus className="size-4" />
+        </button>
+      </div>
+      <span className="text-[13px] text-muted">{n === 1 ? "À vista" : "parcelas"}</span>
+    </div>
+  );
 }
 
 export function TransactionForm({
@@ -83,10 +157,15 @@ export function TransactionForm({
   const subscription = plan === "assinatura";
   const installments = clampInstallments(Number(installmentsText) || 1);
   const [amountText, setAmountText] = useState("");
+  // Pix parcelado: despesa paga com conta, dividida em parcelas mensais "a pagar".
+  const [pixPlan, setPixPlan] = useState<"vista" | "parcelado">("vista");
+  const [firstNextMonth, setFirstNextMonth] = useState(true);
   const [showNotes, setShowNotes] = useState(!!initial?.notes);
 
   const isCard = source.startsWith("card:");
   const card = isCard ? options.cards.find((c) => `card:${c.id}` === source) : undefined;
+  const pixParcelado = !isCard && isExpense && !editing && pixPlan === "parcelado";
+  const pixCount = Math.max(2, installments);
 
   // Datas futuras começam como pendentes (até o usuário marcar manualmente).
   const effectivePaid = paidTouched ? paid : date <= localToday();
@@ -98,6 +177,17 @@ export function TransactionForm({
     const parts = cents && !subscription && installments > 1 ? splitInstallments(cents, installments) : null;
     return { invoice, parts, cents };
   }, [card, date, amountText, installments, subscription]);
+
+  const pixPreview = useMemo(() => {
+    if (!pixParcelado || !date) return null;
+    const cents = parseMoneyToCents(amountText);
+    const offset = firstNextMonth ? 1 : 0;
+    return {
+      parts: cents ? splitInstallments(cents, pixCount) : null,
+      first: addMonthsToISODate(date, offset),
+      last: addMonthsToISODate(date, offset + pixCount - 1),
+    };
+  }, [pixParcelado, date, amountText, pixCount, firstNextMonth]);
 
   const noSources = options.accounts.length === 0 && (!isExpense || options.cards.length === 0);
 
@@ -147,7 +237,7 @@ export function TransactionForm({
             onBlur={(e) => setAmountText(e.target.value)}
           />
         </Field>
-        <Field label="Data" htmlFor="tx-date" error={fe.date}>
+        <Field label={pixParcelado ? "Data da compra" : "Data"} htmlFor="tx-date" error={fe.date}>
           <Input id="tx-date" name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         </Field>
       </div>
@@ -223,66 +313,18 @@ export function TransactionForm({
         <div>
           <Label htmlFor={subscription ? undefined : "tx-installments"}>Parcelamento</Label>
           <div className="flex flex-wrap items-center gap-2">
-            <div role="radiogroup" aria-label="Tipo de compra" className="inline-flex h-10 items-center rounded-xl bg-surface-2 p-1">
-              {(
-                [
-                  ["parcelado", "Parcelado"],
-                  ["assinatura", "Assinatura"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={plan === value}
-                  onClick={() => setPlan(value)}
-                  className={cn(
-                    "h-8 cursor-pointer rounded-lg px-3.5 text-[13px] font-medium transition-colors",
-                    plan === value ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Tipo de compra"
+              value={plan}
+              onChange={setPlan}
+              options={[
+                ["parcelado", "Parcelado"],
+                ["assinatura", "Assinatura"],
+              ]}
+            />
             {/* O valor enviado já vem corrigido (1 a 48), mesmo se a pessoa enviar sem sair do campo. */}
             <input type="hidden" name="installments" value={subscription ? "assinatura" : installments} />
-            {subscription ? null : (
-              <div className="flex items-center gap-2">
-                <div className="flex h-10 items-center rounded-xl border border-border bg-surface focus-within:border-primary focus-within:ring-4 focus-within:ring-[var(--ring)]">
-                  <button
-                    type="button"
-                    aria-label="Menos uma parcela"
-                    disabled={installments <= 1}
-                    onClick={() => setInstallmentsText(String(clampInstallments(installments - 1)))}
-                    className="flex size-10 cursor-pointer items-center justify-center text-muted hover:text-fg disabled:cursor-default disabled:opacity-40"
-                  >
-                    <Minus className="size-4" />
-                  </button>
-                  <input
-                    id="tx-installments"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    aria-label="Número de parcelas"
-                    value={installmentsText}
-                    onChange={(e) => setInstallmentsText(e.target.value.replace(/\D/g, "").slice(0, 2))}
-                    onBlur={() => setInstallmentsText(String(installments))}
-                    onFocus={(e) => e.target.select()}
-                    className="tabular h-full w-10 bg-transparent text-center text-sm font-medium text-fg outline-none"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Mais uma parcela"
-                    disabled={installments >= MAX_INSTALLMENTS}
-                    onClick={() => setInstallmentsText(String(clampInstallments(installments + 1)))}
-                    className="flex size-10 cursor-pointer items-center justify-center text-muted hover:text-fg disabled:cursor-default disabled:opacity-40"
-                  >
-                    <Plus className="size-4" />
-                  </button>
-                </div>
-                <span className="text-[13px] text-muted">{installments === 1 ? "À vista" : "parcelas"}</span>
-              </div>
-            )}
+            {subscription ? null : <InstallmentStepper id="tx-installments" text={installmentsText} setText={setInstallmentsText} />}
           </div>
           {!subscription && Number(installmentsText) > MAX_INSTALLMENTS ? (
             <p className="mt-1.5 text-[12px] text-muted">O máximo é {MAX_INSTALLMENTS} parcelas.</p>
@@ -312,7 +354,67 @@ export function TransactionForm({
         </div>
       ) : null}
 
-      {!isCard ? (
+      {!isCard && isExpense && !editing ? (
+        <div>
+          <Label htmlFor={pixParcelado ? "tx-pix-installments" : undefined}>Pagamento</Label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              label="Forma de pagamento"
+              value={pixPlan}
+              onChange={(v) => {
+                setPixPlan(v);
+                if (v === "parcelado" && installments < 2) setInstallmentsText("2");
+              }}
+              options={[
+                ["vista", "À vista"],
+                ["parcelado", "Parcelado no Pix"],
+              ]}
+            />
+            {pixParcelado ? (
+              <>
+                <input type="hidden" name="installments" value={pixCount} />
+                <input type="hidden" name="firstInstallment" value={firstNextMonth ? "1" : "0"} />
+                <InstallmentStepper id="tx-pix-installments" text={installmentsText} setText={setInstallmentsText} min={2} />
+              </>
+            ) : null}
+          </div>
+          {pixParcelado ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="text-[13px] text-muted">1ª parcela</span>
+              <Segmented
+                label="Quando vence a 1ª parcela"
+                value={firstNextMonth ? "next" : "same"}
+                onChange={(v) => setFirstNextMonth(v === "next")}
+                options={[
+                  ["same", "Na data da compra"],
+                  ["next", "No mês seguinte"],
+                ]}
+              />
+            </div>
+          ) : null}
+          {pixParcelado && Number(installmentsText) > MAX_INSTALLMENTS ? (
+            <p className="mt-1.5 text-[12px] text-muted">O máximo é {MAX_INSTALLMENTS} parcelas.</p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {pixPreview ? (
+        <div className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-[12px] text-muted">
+          {pixPreview.parts ? (
+            <>
+              {pixPreview.parts.length}x de <strong className="text-fg">{formatBRL(pixPreview.parts[1] ?? pixPreview.parts[0])}</strong>
+              {pixPreview.parts[0] !== pixPreview.parts[1] ? <> (1ª de {formatBRL(pixPreview.parts[0])})</> : null}
+            </>
+          ) : (
+            <>{pixCount} parcelas</>
+          )}
+          , de <strong className="text-fg">{formatDate(pixPreview.first)}</strong> a{" "}
+          <strong className="text-fg">{formatDate(pixPreview.last)}</strong>. Cada parcela entra como “a pagar” no mês dela (as
+          que vencem até hoje já entram como pagas). Se o banco cobra juros, coloque no valor o total com juros.
+        </div>
+      ) : null}
+
+      {!isCard && !pixParcelado ? (
         <label className="flex cursor-pointer items-center gap-2.5 text-sm">
           <input
             type="checkbox"
