@@ -71,7 +71,7 @@ export async function registerAction(_prev: ActionResult, formData: FormData): P
 
   await createSession(user.id);
   await setActiveSpaceCookie(activeSpaceId);
-  await setFlash(family ? `Conta criada! Você já está na família "${family.name}".` : "Conta criada! Boas-vindas ao Prospéra System.");
+  await setFlash(family ? `Conta criada! Você já está na família "${family.name}".` : "Conta criada! Boas-vindas ao PrósperaSystem.");
   redirect("/dashboard");
 }
 

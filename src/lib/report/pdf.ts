@@ -228,7 +228,7 @@ function drawHeader(w: Writer, spaceName: string, label: string, generatedAt: Da
   drawLogoMark(doc, M, w.y, mark);
   doc.font("semibold").fontSize(13.5);
   const brandY = w.y + (mark - 13.5) / 2 - 0.5;
-  const first = "Prospéra";
+  const first = "Próspera";
   w.text(first, M + mark + 8, brandY, { font: "semibold", size: 13.5 });
   w.text("System", M + mark + 8 + doc.font("semibold").fontSize(13.5).widthOfString(first), brandY, {
     font: "semibold",

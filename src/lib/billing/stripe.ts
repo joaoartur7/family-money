@@ -10,7 +10,7 @@ export function stripe() {
     const key = process.env.STRIPE_SECRET_KEY?.trim();
     if (!key) throw new Error("STRIPE_SECRET_KEY não configurada.");
     // Só ASCII: o nome vai num cabeçalho HTTP.
-    client = new Stripe(key, { appInfo: { name: "Prospera System" } });
+    client = new Stripe(key, { appInfo: { name: "ProsperaSystem" } });
   }
   return client;
 }

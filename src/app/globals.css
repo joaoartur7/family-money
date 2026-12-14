@@ -3,7 +3,7 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* ------------------------------------------------------------------ */
-/* Tokens de design — Prospéra System                                      */
+/* Tokens de design — PrósperaSystem                                      */
 /* ------------------------------------------------------------------ */
 :root {
   color-scheme: light;

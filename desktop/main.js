@@ -1,5 +1,5 @@
 /*
- * App de computador do Prospéra System (Windows e Mac).
+ * App de computador do PrósperaSystem (Windows e Mac).
  *
  * É uma janela própria que abre o site. Assim o app está sempre atualizado:
  * cada deploy do site já vale aqui, sem baixar uma versão nova. O endereço
@@ -10,7 +10,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const config = require("./config.json");
 
-const NAME = "Prospéra System";
+const NAME = "PrósperaSystem";
+// Pasta dos dados do app (login, tamanho da janela): a mesma de antes da troca
+// do nome, para quem atualizar o app continuar conectado.
+app.setPath("userData", path.join(app.getPath("appData"), "Prospéra System"));
 const APP_URL = new URL(process.env.PROSPERA_URL || config.url);
 const APP_ORIGIN = APP_URL.origin;
 const START_URL = new URL("/dashboard", APP_URL).toString();

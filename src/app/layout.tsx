@@ -8,13 +8,13 @@ import { INSTALL_SCRIPT } from "@/lib/pwa";
 
 export const metadata: Metadata = {
   title: {
-    default: "Prospéra System",
-    template: "%s · Prospéra System",
+    default: "PrósperaSystem",
+    template: "%s · PrósperaSystem",
   },
   description: "Controle financeiro pessoal e familiar: contas, cartões, orçamento, metas e relatórios.",
-  applicationName: "Prospéra System",
+  applicationName: "PrósperaSystem",
   // iPhone/iPad: ao adicionar à Tela de Início, abre como app (sem a barra do Safari).
-  appleWebApp: { capable: true, title: "Prospéra", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "PrósperaSystem", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

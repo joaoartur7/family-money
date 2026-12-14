@@ -1,9 +1,9 @@
 {
   "name": "prospera-system-desktop",
-  "productName": "Prospéra System",
+  "productName": "PrósperaSystem",
   "version": "1.0.0",
   "private": true,
-  "description": "App de computador do Prospéra System (Windows, Mac e Linux).",
+  "description": "App de computador do PrósperaSystem (Windows, Mac e Linux).",
   "author": "João Artur Melo",
   "main": "main.js",
   "scripts": {
@@ -18,7 +18,7 @@
   },
   "build": {
     "appId": "app.prosperasystem.desktop",
-    "productName": "Prospéra System",
+    "productName": "PrósperaSystem",
     "copyright": "© João Artur Melo",
     "directories": {
       "output": "dist",
@@ -49,8 +49,8 @@
       "perMachine": false,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
-      "shortcutName": "Prospéra System",
-      "uninstallDisplayName": "Prospéra System",
+      "shortcutName": "PrósperaSystem",
+      "uninstallDisplayName": "PrósperaSystem",
       "runAfterFinish": true,
       "language": "1046",
       "installerLanguages": [
@@ -75,7 +75,7 @@
       "artifactName": "Prospera-System-${arch}.${ext}"
     },
     "dmg": {
-      "title": "Prospéra System",
+      "title": "PrósperaSystem",
       "artifactName": "Prospera-System-${arch}.${ext}"
     },
     "linux": {
@@ -97,8 +97,8 @@
       "executableName": "prospera-system",
       "category": "Office;Finance",
       "synopsis": "Controle financeiro pessoal e familiar",
-      "maintainer": "Prospéra System",
-      "vendor": "Prospéra System",
+      "maintainer": "PrósperaSystem",
+      "vendor": "PrósperaSystem",
       "syncDesktopName": true
     },
     "publish": null,

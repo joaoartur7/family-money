@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Baixar o app",
-  description: "Baixe o Prospéra System para Windows (.exe), Mac (.dmg) e Linux (.deb e AppImage).",
+  description: "Baixe o PrósperaSystem para Windows (.exe), Mac (.dmg) e Linux (.deb e AppImage).",
 };
 
 function sizeLabel(release: DesktopRelease | null, platform: DesktopPlatform) {
@@ -72,7 +72,7 @@ export default async function DownloadPage() {
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Baixe o Prospéra System</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Baixe o PrósperaSystem</h1>
         <p className="mt-3 max-w-2xl text-[15px] text-muted">
           Use no computador como um programa, com ícone na área de trabalho, no menu de aplicativos ou no Dock e janela
           própria. O app abre a sua conta e está sempre atualizado: as novidades do site já aparecem nele.
@@ -145,7 +145,7 @@ export default async function DownloadPage() {
           <div>
             <h3 className="text-[14px] font-semibold">Mac</h3>
             <p className="mt-1 text-[13px] text-muted">
-              Abra o .dmg e arraste o Prospéra System para <strong>Aplicativos</strong>. Ao abrir, se o Mac disser que não
+              Abra o .dmg e arraste o PrósperaSystem para <strong>Aplicativos</strong>. Ao abrir, se o Mac disser que não
               pôde verificar o app, clique em <strong>OK</strong>, vá em <strong>Ajustes do Sistema → Privacidade e
               Segurança</strong>, role até o fim e clique em <strong>Abrir Mesmo Assim</strong>.
             </p>
@@ -154,7 +154,7 @@ export default async function DownloadPage() {
       </section>
 
       <p className="text-[13px] text-muted">
-        O app só abre o site do Prospéra System. Seus dados continuam guardados na nuvem, com a mesma segurança.{" "}
+        O app só abre o site do PrósperaSystem. Seus dados continuam guardados na nuvem, com a mesma segurança.{" "}
         <Link href="/privacidade" className="font-medium text-primary hover:underline">
           Política de privacidade
         </Link>

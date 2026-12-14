@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="public/logo-mark.svg" width="72" height="72" alt="Prospéra System" />
+  <img src="public/logo-mark.svg" width="72" height="72" alt="PrósperaSystem" />
 </p>
 
-<h1 align="center">Prospéra System</h1>
+<h1 align="center">PrósperaSystem</h1>
 
 <p align="center">
   Uma plataforma financeira completa, com contas individuais e familiares.
 </p>
 
 <p align="center">
-  <img src="docs/dashboard.webp" alt="Dashboard do Prospéra System" width="900" />
+  <img src="docs/dashboard.webp" alt="Dashboard do PrósperaSystem" width="900" />
 </p>
 
 ---
@@ -85,7 +85,7 @@ Para convidar alguém, o host compartilha o código (ex.: `SOUZ-AFAM`) ou o link
 
 ## Publicar na internet (Vercel + Neon)
 
-É o jeito recomendado de usar o Prospéra System: cada membro da família acessa pelo próprio celular, de qualquer lugar. Os dois serviços têm plano gratuito e tudo pode ser feito pelo navegador, inclusive no celular.
+É o jeito recomendado de usar o PrósperaSystem: cada membro da família acessa pelo próprio celular, de qualquer lugar. Os dois serviços têm plano gratuito e tudo pode ser feito pelo navegador, inclusive no celular.
 
 1. Crie uma conta na [Vercel](https://vercel.com) entrando com o GitHub e importe este repositório (**Add New → Project**).
 2. Antes de publicar, em **Environment Variables**, adicione `SESSION_SECRET` com um texto aleatório de pelo menos 32 caracteres (um gerador de senhas serve).
@@ -97,7 +97,7 @@ Em produção, **não** rode o seed: ele cria as contas de demonstração, com s
 
 ## Vender o Premium (Stripe)
 
-O Prospéra System já vem pronto para cobrar uma assinatura **Premium por pessoa**, que inclui criar a família e convidar membros (que não pagam nada):
+O PrósperaSystem já vem pronto para cobrar uma assinatura **Premium por pessoa**, que inclui criar a família e convidar membros (que não pagam nada):
 
 | | Grátis | Premium |
 |---|---|---|

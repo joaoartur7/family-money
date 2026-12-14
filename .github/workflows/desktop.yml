@@ -72,11 +72,13 @@ jobs:
         run: |
           VERSION=$(node -p "require('./desktop/package.json').version")
           TAG="desktop-v$VERSION"
+          TITLE="PrósperaSystem $VERSION para computador"
+          NOTES="Instaladores do app de computador do PrósperaSystem: Windows (.exe), Mac (.dmg para Apple Silicon e Intel) e Linux (.deb e AppImage). Baixe pela página Baixar o app, no site."
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --target "$GITHUB_SHA" --latest \
-              --title "Prospéra System $VERSION para computador" \
-              --notes "Instaladores do app de computador do Prospéra System: Windows (.exe), Mac (.dmg para Apple Silicon e Intel) e Linux (.deb e AppImage). Baixe pela página Baixar o app, no site." \
+            gh release create "$TAG" --target "$GITHUB_SHA" --latest --title "$TITLE" --notes "$NOTES" \
               || gh release view "$TAG" >/dev/null
           fi
+          # Mantém o título e o texto da versão em dia (ex.: depois de mudar o nome do app).
+          gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
           ls -la $FILES
           gh release upload "$TAG" $FILES --clobber

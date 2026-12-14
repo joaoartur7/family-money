@@ -1,5 +1,5 @@
 /*
- * Service worker do Prospéra System.
+ * Service worker do PrósperaSystem.
  * Só faz duas coisas: permite instalar o app e, sem internet, mostra uma
  * página avisando. Nenhum dado financeiro é guardado no aparelho.
  */

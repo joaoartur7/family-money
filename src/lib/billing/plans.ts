@@ -1,5 +1,5 @@
 /**
- * Planos do Prospéra System. Este arquivo pode ser importado por componentes do
+ * Planos do PrósperaSystem. Este arquivo pode ser importado por componentes do
  * cliente: não contém segredos.
  *
  * - Grátis: até 2 contas, 1 cartão, 1 meta e relatórios dos últimos 3 meses,
@@ -15,7 +15,7 @@
 export type BillingInterval = "month" | "year";
 
 export const PREMIUM = {
-  name: "Prospéra System Premium",
+  name: "PrósperaSystem Premium",
   currency: "brl",
   priceCents: { month: 2790, year: 27900 } satisfies Record<BillingInterval, number>,
 } as const;

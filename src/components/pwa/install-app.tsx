@@ -175,7 +175,7 @@ export function InstallAppButton({
       <Modal
         open={sheet !== null}
         onClose={() => setSheet(null)}
-        title={mobileSheet ? "Instalar no celular" : "Baixando o Prospéra System"}
+        title={mobileSheet ? "Instalar no celular" : "Baixando o PrósperaSystem"}
         description={sheet ? SHEET_SUBTITLE[sheet.kind] : undefined}
         size="sm"
       >
@@ -212,7 +212,7 @@ function SheetContent({ sheet, onChange }: { sheet: Sheet; onChange: (sheet: She
           <li>
             Toque em <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.
           </li>
-          <li>O Prospéra System aparece junto com os seus outros aplicativos.</li>
+          <li>O PrósperaSystem aparece junto com os seus outros aplicativos.</li>
         </Steps>
       );
     case "ios":
@@ -253,7 +253,7 @@ function SheetContent({ sheet, onChange }: { sheet: Sheet; onChange: (sheet: She
         <>
           <Steps>
             <li>
-              Abra o arquivo <strong>.dmg</strong> e arraste o Prospéra System para <strong>Aplicativos</strong>.
+              Abra o arquivo <strong>.dmg</strong> e arraste o PrósperaSystem para <strong>Aplicativos</strong>.
             </li>
             <li>
               Abra o app. Se o Mac disser que não pôde verificar o app, clique em <strong>OK</strong>, vá em{" "}
@@ -285,7 +285,7 @@ function SheetContent({ sheet, onChange }: { sheet: Sheet; onChange: (sheet: She
               Abra o arquivo <strong>Prospera-System-linux.deb</strong> para instalar pela central de aplicativos (Ubuntu,
               Debian, Mint, Pop!_OS).
             </li>
-            <li>Procure “Prospéra System” nos seus aplicativos.</li>
+            <li>Procure “PrósperaSystem” nos seus aplicativos.</li>
           </Steps>
           <Note>
             Usa outra distribuição (Fedora, Arch…)?{" "}

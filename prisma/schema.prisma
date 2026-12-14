@@ -1,4 +1,4 @@
-// Prospéra System — modelo de dados
+// PrósperaSystem — modelo de dados
 // Valores monetários são guardados em centavos (Int) para evitar erros de arredondamento.
 
 generator client {

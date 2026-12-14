@@ -1,5 +1,5 @@
 /**
- * Dados de demonstração do Prospéra System.
+ * Dados de demonstração do PrósperaSystem.
  *
  * Cria a "Família Souza" com 3 membros e ~6 meses de histórico realista
  * (contas, cartões com parcelas, orçamento e metas), sempre relativo à data atual.
